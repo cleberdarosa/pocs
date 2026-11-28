@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caça-palavras</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --ok: #5fd08e;
+      --bad: #ff7a70;
+      --border: #34313b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .back-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+  .back-link:hover { color: var(--text); }
+  .tema-btn {
+    padding: 6px 12px; font-size: 0.85rem; font-weight: 600;
+    background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 16px; }
+  button {
+    font: inherit; font-weight: 700; border: none; border-radius: 999px; padding: 12px 22px;
+    cursor: pointer; background: var(--text); color: var(--bg);
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .seg button { border-radius: 12px; background: transparent; color: var(--text); border: 2px solid var(--border); padding: 10px; }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 14px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field input:disabled { opacity: 0.6; }
+  .field input:focus { outline: none; border-color: var(--text); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+  .score { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .score > div {
+    flex: 1; max-width: 160px; min-width: 0; background: var(--card); border: 2px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; text-align: center; transition: border-color 0.2s;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .turn1 { border-color: var(--p1); }
+  .score .turn2 { border-color: var(--p2); }
+  .c1 { color: var(--p1); } .c2 { color: var(--p2); } .cg { color: var(--gold); }
+  .status { text-align: center; font-size: 1.1rem; font-weight: 700; min-height: 1.5em; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .status.end { color: var(--gold); font-size: 1.3rem; }
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+
+  .who { text-align: center; font-weight: 700; margin: 0 0 6px; overflow-wrap: anywhere; }
+  .hud { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .hud > div { flex: 1; max-width: 140px; background: var(--card); border: 2px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; min-width: 0; }
+  .hud span { display: block; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .hud small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hud .turn1 { border-color: var(--p1); } .hud .turn2 { border-color: var(--p2); }
+  .grid {
+    display: grid;
+    gap: 2px;
+    width: min(100%, 470px);
+    margin: 0 auto 12px;
+    padding: 8px;
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .l {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: clamp(0.8rem, 4.2vw, 1.25rem);
+    border-radius: 50%;
+    cursor: pointer;
+    min-width: 0;
+    transition: background 0.1s;
+  }
+  .l.pick { background: color-mix(in srgb, var(--gold) 55%, transparent); }
+  .l.anchor { box-shadow: inset 0 0 0 3px var(--gold); }
+  .l.found { color: #ffffff; }
+  .words { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; margin: 0 0 14px; }
+  .words span { font-weight: 700; letter-spacing: 0.04em; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); }
+  .words span.done { text-decoration: line-through; color: #ffffff; border-color: transparent; }
+  .seg.cats { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Caça-palavras 🔍</h1>
+
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>bata seu recorde</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>disputando a mesma grade</small></button>
+      </div>
+
+      <p class="group-label">Nível</p>
+      <div class="seg" id="level">
+        <button data-level="easy" aria-pressed="true">Fácil<small>10×10 · → ↓</small></button>
+        <button data-level="medium" aria-pressed="false">Médio<small>12×12 · diagonais</small></button>
+        <button data-level="hard" aria-pressed="false">Difícil<small>12×12 · de trás pra frente</small></button>
+      </div>
+      <p class="group-label">Categoria</p>
+      <div class="seg cats" id="cats"></div>
+      <div id="duo-fields" hidden>
+      <div class="field f1">
+        <label for="name1" id="label1">Jogador 1</label>
+        <input id="name1" maxlength="20" placeholder="Jogador 1" autocomplete="off">
+      </div>
+      <div class="field f2">
+        <label for="name2">Jogador 2</label>
+        <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+      </div>
+
+      </div>
+      <p class="rules">
+        Arraste o dedo da primeira à última letra da palavra (ou toque na primeira e depois na última).
+        Em dupla: achou, ganha ponto e joga de novo; errou, passa a vez.
+      </p>
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game">
+    <div class="hud" id="hud-solo">
+      <div><span id="found">0/0</span><small>Achadas</small></div>
+      <div><span id="time">0:00</span><small>⏱ Tempo</small></div>
+      <div><span class="cg" id="best">–</span><small id="best-label">Recorde</small></div>
+    </div>
+    <div class="hud" id="hud-duo" hidden>
+      <div id="box1"><span class="c1" id="s1">0</span><small id="n1"></small></div>
+      <div><span id="found2">0/0</span><small>Achadas</small></div>
+      <div id="box2"><span class="c2" id="s2">0</span><small id="n2"></small></div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="grid" id="grid"></div>
+    <div class="words" id="words"></div>
+    <div class="controls">
+      <button id="again" hidden>Nova grade</button>
+      <button id="to-setup" class="secondary">Trocar modo</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+  }
+  function setStatus(text, end = false) {
+    const s = $('status'); if (!s) return;
+    s.textContent = text; s.classList.toggle('end', end);
+  }
+  // Nomes dos dois jogadores a partir dos campos name1/name2
+  function readNames(duo, def1 = 'Você', def2 = 'Computador') {
+    let a = ($('name1') && $('name1').value.trim()) || (duo ? 'Jogador 1' : def1);
+    let b = duo ? (($('name2') && $('name2').value.trim()) || 'Jogador 2') : def2;
+    if (a === b) { a += ' (1)'; b += ' (2)'; }
+    return { 1: a, 2: b };
+  }
+  // Confirmação de "Abandonar" dentro da página (toque duas vezes)
+  function armQuit(btn, onQuit) {
+    let armed = false, t;
+    const reset = () => { armed = false; clearTimeout(t); btn.textContent = btn.dataset.label || 'Abandonar'; };
+    btn.addEventListener('click', () => {
+      if (btn.dataset.free === '1' || armed) { reset(); onQuit(); return; }
+      armed = true; btn.textContent = 'Toque de novo pra abandonar';
+      t = setTimeout(reset, 3000);
+    });
+    return reset;
+  }
+  // Recorde guardado só neste navegador
+  function readBest(key) { try { const v = localStorage.getItem(key); return v === null ? null : JSON.parse(v); } catch { return null; } }
+  function saveBest(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+
+
+  const CATS = {
+    'Animais': ['ELEFANTE','GIRAFA','JACARE','TARTARUGA','PINGUIM','CORUJA','GOLFINHO','CAPIVARA','ESQUILO','LEOPARDO','CANGURU','ZEBRA','TIGRE','PANDA','COBRA','MACACO','BALEIA','TUCANO','ARARA','LOBO'],
+    'Frutas': ['ABACAXI','MELANCIA','JABUTICABA','MARACUJA','GOIABA','PITANGA','CAJU','CARAMBOLA','TANGERINA','MANGA','AMORA','ACEROLA','BANANA','LIMAO','UVA','PERA','KIWI','CEREJA','MAMAO','COCO'],
+    'Países': ['BRASIL','ARGENTINA','PORTUGAL','JAPAO','CANADA','AUSTRALIA','MARROCOS','NORUEGA','COLOMBIA','EGITO','INDIA','MEXICO','ALEMANHA','CHILE','PERU','CHINA','ITALIA','FRANCA','GRECIA','CUBA'],
+    'Comidas': ['FEIJOADA','BRIGADEIRO','COXINHA','LASANHA','MOQUECA','TAPIOCA','PASTEL','PAMONHA','CUSCUZ','PIPOCA','PUDIM','ACARAJE','ARROZ','SOPA','PIZZA','BOLO','QUEIJO','FAROFA','SALADA','PAO'],
+    'Cores': ['VERMELHO','AZUL','AMARELO','VERDE','ROXO','LARANJA','ROSA','PRETO','BRANCO','CINZA','MARROM','DOURADO','PRATA','BEGE','VINHO','LILAS','CORAL','TURQUESA','ANIL','CREME'],
+    'Esportes': ['FUTEBOL','VOLEI','BASQUETE','TENIS','NATACAO','CICLISMO','CORRIDA','JUDO','SURFE','SKATE','BOXE','REMO','XADREZ','GOLFE','HANDEBOL','KARATE','ESGRIMA','VELA','POLO','RUGBY'],
+  };
+  const ALL = 'Todas';
+  const LEVELS = {
+    easy:   { size: 10, words: 6,  dirs: [[0, 1], [1, 0]], name: 'Fácil' },
+    medium: { size: 12, words: 8,  dirs: [[0, 1], [1, 0], [1, 1], [-1, 1]], name: 'Médio' },
+    hard:   { size: 12, words: 10, dirs: [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]], name: 'Difícil' },
+  };
+  const HUES = ['#2f6fdb', '#2e9a5b', '#d9433b', '#8a4fd1', '#d1830b', '#1a8a8a', '#c2417a', '#6b7d1e', '#a0521d', '#3b5bb8'];
+  const LETTERS = 'AAAAAEEEEIIIOOOOUUSSRRNNMMTTCCLLDDPPGBVFHJQXZ';
+
+  let duo = false, level = 'easy', category = ALL, names, turn = 1, pts;
+  let L, grid, placed, foundSet, seconds, timer, over, cellsEl = [];
+
+  [ALL, ...Object.keys(CATS)].forEach(c => {
+    const b = document.createElement('button');
+    b.textContent = c; b.dataset.cat = c;
+    b.setAttribute('aria-pressed', String(c === ALL));
+    $('cats').appendChild(b);
+  });
+  segmented($('cats'), b => { category = b.dataset.cat; });
+  segmented($('mode'), b => { duo = b.dataset.mode === 'duo'; $('duo-fields').hidden = !duo; });
+  segmented($('level'), b => { level = b.dataset.level; });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') id === 'name1' ? $('name2').focus() : $('start').click(); }));
+
+  $('start').addEventListener('click', () => {
+    if (duo) {
+      names = readNames(true);
+      $('n1').textContent = names[1];
+      $('n2').textContent = names[2];
+    }
+    $('hud-solo').hidden = duo;
+    $('hud-duo').hidden = !duo;
+    newGame();
+    show('screen-game');
+  });
+
+  const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const bestKey = () => `caca-best-${level}`;
+
+  /* ---------- Montar a grade ---------- */
+  function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  function generate() {
+    const n = L.size;
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const pool = category === ALL ? Object.values(CATS).flat() : CATS[category];
+      const candidates = shuffled([...new Set(pool)].filter(w => w.length <= n && w.length >= 3));
+      const g = Array(n * n).fill('');
+      const list = [];
+      for (const w of candidates) {
+        if (list.length === L.words) break;
+        let ok = false;
+        for (let t = 0; t < 120 && !ok; t++) {
+          const [dr, dc] = L.dirs[Math.floor(Math.random() * L.dirs.length)];
+          const r0 = Math.floor(Math.random() * n), c0 = Math.floor(Math.random() * n);
+          const rEnd = r0 + dr * (w.length - 1), cEnd = c0 + dc * (w.length - 1);
+          if (rEnd < 0 || rEnd >= n || cEnd < 0 || cEnd >= n) continue;
+          const cells = [];
+          let fits = true;
+          for (let k = 0; k < w.length; k++) {
+            const i = (r0 + dr * k) * n + (c0 + dc * k);
+            if (g[i] && g[i] !== w[k]) { fits = false; break; }
+            cells.push(i);
+          }
+          if (!fits) continue;
+          cells.forEach((i, k) => g[i] = w[k]);
+          list.push({ word: w, cells });
+          ok = true;
+        }
+      }
+      if (list.length < L.words) continue;
+      for (let i = 0; i < g.length; i++) if (!g[i]) g[i] = LETTERS[Math.floor(Math.random() * LETTERS.length)];
+      return { g, list };
+    }
+    throw new Error('não deu pra montar a grade');
+  }
+
+  function newGame() {
+    clearInterval(timer);
+    L = LEVELS[level];
+    const res = generate();
+    grid = res.g;
+    placed = res.list.sort((a, b) => a.word.localeCompare(b.word));
+    foundSet = new Map(); // palavra -> { hue, by }
+    seconds = 0; over = false; turn = 1; pts = { 1: 0, 2: 0 };
+    anchor = null;
+    timer = setInterval(() => { if (!over) { seconds++; $('time').textContent = fmt(seconds); } }, 1000);
+    const el = $('grid');
+    el.style.gridTemplateColumns = `repeat(${L.size}, 1fr)`;
+    el.innerHTML = '';
+    cellsEl = grid.map((ch, i) => {
+      const d = document.createElement('div');
+      d.className = 'l';
+      d.textContent = ch;
+      d.dataset.i = i;
+      el.appendChild(d);
+      return d;
+    });
+    $('again').hidden = true;
+    if (!duo) {
+      const b = readBest(bestKey());
+      $('best').textContent = b === null ? '–' : fmt(b);
+      $('best-label').textContent = 'Recorde';
+      $('time').textContent = '0:00';
+    }
+    render();
+    prompt();
+  }
+
+  function prompt(msg) {
+    if (duo) {
+      setStatus(msg ? `${msg} Vez de ${names[turn]}.` : `Vez de ${names[turn]}`);
+      $('box1').className = turn === 1 ? 'turn1' : '';
+      $('box2').className = turn === 2 ? 'turn2' : '';
+    } else setStatus(msg || 'Ache as palavras da lista.');
+  }
+
+  function render(selection = []) {
+    const sel = new Set(selection);
+    cellsEl.forEach((d, i) => {
+      d.className = 'l';
+      d.style.background = '';
+      // célula de palavra achada: cor da palavra (a última por cima)
+      for (const p of placed) {
+        const f = foundSet.get(p.word);
+        if (f && p.cells.includes(i)) { d.classList.add('found'); d.style.background = f.hue; }
+      }
+      if (sel.has(i)) { d.classList.add('pick'); d.style.background = ''; }
+      if (anchor === i) d.classList.add('anchor');
+    });
+    const w = $('words');
+    w.innerHTML = '';
+    placed.forEach(p => {
+      const s = document.createElement('span');
+      s.textContent = p.word;
+      const f = foundSet.get(p.word);
+      if (f) { s.className = 'done'; s.style.background = f.hue; }
+      w.appendChild(s);
+    });
+    const txt = `${foundSet.size}/${placed.length}`;
+    $('found').textContent = txt;
+    $('found2').textContent = txt;
+    $('s1').textContent = pts[1];
+    $('s2').textContent = pts[2];
+  }
+
+  /* ---------- Seleção ---------- */
+  let start = null, current = [], anchor = null, moved = false;
+  const n = () => L.size;
+  function lineBetween(a, b) {
+    const r0 = Math.floor(a / n()), c0 = a % n(), r1 = Math.floor(b / n()), c1 = b % n();
+    const dr = Math.sign(r1 - r0), dc = Math.sign(c1 - c0);
+    const len = Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0));
+    if (!(r0 === r1 || c0 === c1 || Math.abs(r1 - r0) === Math.abs(c1 - c0))) return null;
+    return Array.from({ length: len + 1 }, (_, k) => (r0 + dr * k) * n() + (c0 + dc * k));
+  }
+  function cellFromPoint(e) {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    return el && el.classList.contains('l') ? Number(el.dataset.i) : null;
+  }
+
+  $('grid').addEventListener('pointerdown', e => {
+    if (over) return;
+    const i = cellFromPoint(e);
+    if (i === null) return;
+    e.preventDefault();
+    $('grid').setPointerCapture(e.pointerId);
+    start = i; moved = false;
+    current = [i];
+    render(current);
+  });
+  $('grid').addEventListener('pointermove', e => {
+    if (start === null) return;
+    const i = cellFromPoint(e);
+    if (i === null) return;
+    const line = lineBetween(start, i);
+    if (line) { if (line.length > 1) moved = true; current = line; render(current); }
+  });
+  $('grid').addEventListener('pointerup', () => {
+    if (start === null) return;
+    const s = start;
+    start = null;
+    if (!moved) {
+      // toque: primeiro marca o começo, o segundo toque marca o fim
+      if (anchor === null) { anchor = s; render(); return; }
+      const line = lineBetween(anchor, s);
+      anchor = null;
+      if (line && line.length > 1) return check(line);
+      return render();
+    }
+    anchor = null;
+    check(current);
+  });
+  $('grid').addEventListener('pointercancel', () => { start = null; render(); });
+
+  function check(line) {
+    const word = line.map(i => grid[i]).join('');
+    const rev = [...word].reverse().join('');
+    const hitP = placed.find(p => !foundSet.has(p.word) && (p.word === word || p.word === rev) &&
+      (p.cells.join() === line.join() || p.cells.slice().reverse().join() === line.join()));
+    if (hitP) {
+      const hue = duo ? (turn === 1 ? getComputedStyle(document.documentElement).getPropertyValue('--p1').trim() : getComputedStyle(document.documentElement).getPropertyValue('--p2').trim())
+                      : HUES[foundSet.size % HUES.length];
+      foundSet.set(hitP.word, { hue, by: turn });
+      if (duo) pts[turn]++;
+      render();
+      if (foundSet.size === placed.length) return finish();
+      prompt(duo ? `${names[turn]} achou ${hitP.word}! Joga de novo.` : `Achou ${hitP.word}! 🎉`);
+      if (duo) setStatus(`${names[turn]} achou ${hitP.word}! Joga de novo.`);
+    } else {
+      render();
+      if (duo && line.length > 1) { turn = 3 - turn; prompt('Não é uma palavra da lista.'); }
+      else if (line.length > 1) setStatus('Não é uma palavra da lista.');
+    }
+  }
+
+  function finish() {
+    over = true;
+    clearInterval(timer);
+    if (duo) {
+      $('box1').className = $('box2').className = '';
+      const w = pts[1] === pts[2] ? 0 : (pts[1] > pts[2] ? 1 : 2);
+      setStatus(w ? `${names[w]} venceu por ${Math.max(pts[1], pts[2])} a ${Math.min(pts[1], pts[2])}! 🏆` : `Empate em ${pts[1]} a ${pts[2]}!`, true);
+    } else {
+      let msg = `Achou todas em ${fmt(seconds)}! 🎉`;
+      const best = readBest(bestKey());
+      if (best === null || seconds < best) { saveBest(bestKey(), seconds); $('best').textContent = fmt(seconds); if (best !== null) msg += ' Novo recorde!'; }
+      setStatus(msg, true);
+    }
+    $('again').hidden = false;
+    $('again').focus();
+  }
+
+  $('again').addEventListener('click', newGame);
+  $('to-setup').addEventListener('click', () => { clearInterval(timer); over = true; show('screen-setup'); });
+  document.addEventListener('tema', () => { if (foundSet && duo) render(); });
+</script>
+<script>
+  // Botão de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.dispatchEvent(new CustomEvent('tema'));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    apply(read());
+  })();
+</script>
+</body>
+</html>

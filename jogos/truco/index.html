@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truco</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --felt: #2f7a52;
+    --felt-edge: #245f40;
+    --cardface: #fdfbf6;
+    --redcard: #c8362c;
+    --blackcard: #1f1d1a;
+    --back1: #b3392d;
+    --back2: #8f2a20;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --ok: #5fd08e;
+      --bad: #ff7a70;
+      --border: #34313b;
+      --felt: #1f5137;
+      --felt-edge: #163b28;
+      --cardface: #f1ece2;
+      --redcard: #c8362c;
+      --blackcard: #1f1d1a;
+      --back1: #a33428;
+      --back2: #7e251c;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --felt: #1f5137;
+    --felt-edge: #163b28;
+    --cardface: #f1ece2;
+    --redcard: #c8362c;
+    --blackcard: #1f1d1a;
+    --back1: #a33428;
+    --back2: #7e251c;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --felt: #2f7a52;
+    --felt-edge: #245f40;
+    --cardface: #fdfbf6;
+    --redcard: #c8362c;
+    --blackcard: #1f1d1a;
+    --back1: #b3392d;
+    --back2: #8f2a20;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --felt: #1f5137;
+    --felt-edge: #163b28;
+    --cardface: #f1ece2;
+    --redcard: #c8362c;
+    --blackcard: #1f1d1a;
+    --back1: #a33428;
+    --back2: #7e251c;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .back-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+  .back-link:hover { color: var(--text); }
+  .tema-btn {
+    padding: 6px 12px; font-size: 0.85rem; font-weight: 600;
+    background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 16px; }
+  button {
+    font: inherit; font-weight: 700; border: none; border-radius: 999px; padding: 12px 22px;
+    cursor: pointer; background: var(--text); color: var(--bg);
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .seg button { border-radius: 12px; background: transparent; color: var(--text); border: 2px solid var(--border); padding: 10px; }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 14px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field input:disabled { opacity: 0.6; }
+  .field input:focus { outline: none; border-color: var(--text); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+  .score { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .score > div {
+    flex: 1; max-width: 160px; min-width: 0; background: var(--card); border: 2px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; text-align: center; transition: border-color 0.2s;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .turn1 { border-color: var(--p1); }
+  .score .turn2 { border-color: var(--p2); }
+  .c1 { color: var(--p1); } .c2 { color: var(--p2); } .cg { color: var(--gold); }
+  .status { text-align: center; font-size: 1.1rem; font-weight: 700; min-height: 1.5em; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .status.end { color: var(--gold); font-size: 1.3rem; }
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+
+  .score .nm { font-style: normal; }
+  .info { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 10px; }
+  .pill { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-weight: 700; font-size: 0.9rem; }
+  .pill.value { background: var(--gold); color: #1f1d1a; border-color: transparent; }
+  .vazas { display: flex; gap: 4px; }
+  .vazas i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); display: inline-block; }
+  .vazas i.w1 { background: var(--p1); border-color: var(--p1); }
+  .vazas i.w2 { background: var(--p2); border-color: var(--p2); }
+  .vazas i.tie { background: var(--muted); border-color: var(--muted); }
+  .felt {
+    background: radial-gradient(circle at 50% 45%, color-mix(in srgb, #ffffff 8%, var(--felt)), var(--felt));
+    border: 4px solid var(--felt-edge);
+    border-radius: 18px;
+    padding: 12px;
+    margin: 0 0 10px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    min-height: 260px;
+  }
+  .side-label { color: rgba(255, 255, 255, 0.85); font-size: 0.8rem; font-weight: 700; text-align: center; }
+  .opp-hand { grid-column: 1 / -1; display: flex; justify-content: center; gap: 6px; }
+  .played { grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .slot { width: 64px; height: 92px; border-radius: 8px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); display: flex; align-items: center; justify-content: center; }
+  .vira-box { grid-column: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .card {
+    position: relative;
+    width: 64px;
+    height: 92px;
+    border-radius: 8px;
+    background: var(--cardface);
+    color: var(--blackcard);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+  .card.red { color: var(--redcard); }
+  .card .rk { position: absolute; top: 4px; left: 6px; font-weight: 800; font-size: 1.05rem; line-height: 1; text-align: center; }
+  .card .rk i { display: block; font-style: normal; font-size: 0.85rem; }
+  .card .big { position: absolute; right: 6px; bottom: 4px; font-size: 2.2rem; line-height: 1; }
+  .card.manilha { box-shadow: 0 0 0 3px var(--gold), 0 2px 4px rgba(0, 0, 0, 0.35); }
+  .card.back { background: repeating-linear-gradient(45deg, var(--back1) 0 6px, var(--back2) 6px 12px); border: 3px solid var(--cardface); }
+  .card.small { width: 44px; height: 64px; }
+  .card.small .big { font-size: 1.25rem; right: 4px; bottom: 3px; }
+  .card.small .rk { font-size: 0.85rem; }
+  .card.win { outline: 3px solid var(--ok); outline-offset: 2px; }
+  .card.enter { animation: enter 0.25s ease-out; }
+  @keyframes enter { from { transform: translateY(20px) scale(0.9); opacity: 0.3; } }
+  @media (prefers-reduced-motion: reduce) { .card.enter { animation: none; } }
+  .hand-title { text-align: center; font-weight: 700; margin: 4px 0 8px; overflow-wrap: anywhere; }
+  .hand { display: flex; justify-content: center; gap: 10px; margin-bottom: 12px; min-height: 96px; }
+  .hand button { padding: 0; background: transparent; border-radius: 8px; }
+  .hand button .card { width: 76px; height: 108px; }
+  .hand button:not(:disabled):hover .card { transform: translateY(-6px); }
+  .hand button:disabled { opacity: 1; }
+  .hand.wait button .card { filter: saturate(0.6) brightness(0.92); }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 12px; }
+  #truco { background: var(--bad); color: #ffffff; font-size: 1.1rem; }
+  .log { text-align: center; color: var(--muted); min-height: 1.4em; margin: 0 0 10px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Truco 🃏</h1>
+
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>contra o computador</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>1 contra 1, passando o aparelho</small></button>
+      </div>
+
+      <div class="field f1">
+        <label for="name1" id="label1">Seu nome</label>
+        <input id="name1" maxlength="20" placeholder="Você" autocomplete="off">
+      </div>
+      <div class="field f2" id="field2" hidden>
+        <label for="name2">Jogador 2</label>
+        <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+      </div>
+
+      <p class="rules">
+        Truco paulista, 1 contra 1, até 12 pontos. Cada um recebe 3 cartas e vira-se uma carta (a vira):
+        a carta seguinte à vira é a manilha, que vale mais que todas (♣ zap &gt; ♥ copas &gt; ♠ espadilha &gt; ♦ pica-fumo).
+        Fora as manilhas: 3 &gt; 2 &gt; A &gt; K &gt; J &gt; Q &gt; 7 &gt; 6 &gt; 5 &gt; 4.
+        Ganha a mão quem fizer 2 das 3 rodadas. Peça truco pra mão valer 3 (e depois 6, 9, 12).
+        Quem chega a 11 vê as cartas e decide se joga a mão de onze (valendo 3) ou corre.
+      </p>
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-handoff">
+    <div class="panel center">
+      <div class="big">🙈</div>
+      <h2 id="handoff-title"></h2>
+      <p id="handoff-text"></p>
+      <button id="handoff-ok">Ver minhas cartas</button>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game">
+    <div class="score">
+      <div id="box1"><span class="c1" id="s1">0</span><small><em class="nm" id="n1"></em></small></div>
+      <div id="box2"><span class="c2" id="s2">0</span><small><em class="nm" id="n2"></em></small></div>
+    </div>
+    <div class="info">
+      <span class="pill value" id="value">Valendo 1</span>
+      <span class="pill" id="manilha"></span>
+      <span class="vazas" id="vazas" aria-label="Rodadas"><i></i><i></i><i></i></span>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <p class="log" id="log" aria-live="polite"></p>
+    <div class="felt">
+      <div class="opp-hand" id="opp-hand"></div>
+      <div class="side-label" id="opp-label"></div>
+      <div class="played">
+        <div class="slot" id="slot-opp"></div>
+        <div class="slot" id="slot-me"></div>
+      </div>
+      <div class="vira-box"><span class="side-label">Vira</span><div id="vira"></div></div>
+    </div>
+    <p class="hand-title" id="hand-title"></p>
+    <div class="hand" id="hand"></div>
+    <div class="actions" id="actions"></div>
+    <div class="controls">
+      <button id="next" hidden>Próxima mão</button>
+      <button id="quit" class="secondary">Abandonar</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+  }
+  function setStatus(text, end = false) {
+    const s = $('status'); if (!s) return;
+    s.textContent = text; s.classList.toggle('end', end);
+  }
+  // Nomes dos dois jogadores a partir dos campos name1/name2
+  function readNames(duo, def1 = 'Você', def2 = 'Computador') {
+    let a = ($('name1') && $('name1').value.trim()) || (duo ? 'Jogador 1' : def1);
+    let b = duo ? (($('name2') && $('name2').value.trim()) || 'Jogador 2') : def2;
+    if (a === b) { a += ' (1)'; b += ' (2)'; }
+    return { 1: a, 2: b };
+  }
+  // Confirmação de "Abandonar" dentro da página (toque duas vezes)
+  function armQuit(btn, onQuit) {
+    let armed = false, t;
+    const reset = () => { armed = false; clearTimeout(t); btn.textContent = btn.dataset.label || 'Abandonar'; };
+    btn.addEventListener('click', () => {
+      if (btn.dataset.free === '1' || armed) { reset(); onQuit(); return; }
+      armed = true; btn.textContent = 'Toque de novo pra abandonar';
+      t = setTimeout(reset, 3000);
+    });
+    return reset;
+  }
+  // Recorde guardado só neste navegador
+  function readBest(key) { try { const v = localStorage.getItem(key); return v === null ? null : JSON.parse(v); } catch { return null; } }
+  function saveBest(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+
+
+  const RANKS = ['4', '5', '6', '7', 'Q', 'J', 'K', 'A', '2', '3'];
+  const SUITS = ['♦', '♠', '♥', '♣']; // ordem das manilhas: ouros < espadas < copas < paus
+  const SUIT_NAME = ['pica-fumo ♦', 'espadilha ♠', 'copas ♥', 'zap ♣'];
+  const RAISE = { 1: 3, 3: 6, 6: 9, 9: 12 };
+  const RAISE_NAME = { 3: 'Truco!', 6: 'Seis!', 9: 'Nove!', 12: 'Doze!' };
+  let vsCpu = true, names, score, mao, H, shownTo, over, resetQuit, timers = [];
+
+  segmented($('mode'), b => {
+    vsCpu = b.dataset.mode === 'solo';
+    $('field2').hidden = vsCpu;
+    $('label1').textContent = vsCpu ? 'Seu nome' : 'Jogador 1';
+  });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') (id === 'name1' && !vsCpu) ? $('name2').focus() : $('start').click();
+  }));
+  const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); };
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+  /* ---------- Cartas ---------- */
+  const isManilha = c => c.r === H.manilha;
+  const power = c => isManilha(c) ? 10 + c.s : c.r;
+  const isRed = c => c.s === 0 || c.s === 2;
+  function deck() {
+    const d = [];
+    for (let s = 0; s < 4; s++) for (let r = 0; r < 10; r++) d.push({ r, s });
+    for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+    return d;
+  }
+  function cardEl(c, small = false) {
+    const el = document.createElement('div');
+    if (!c) { el.className = 'card back' + (small ? ' small' : ''); return el; }
+    el.className = 'card' + (isRed(c) ? ' red' : '') + (small ? ' small' : '') + (H && isManilha(c) ? ' manilha' : '');
+    el.innerHTML = `<span class="rk">${RANKS[c.r]}<i>${SUITS[c.s]}</i></span><span class="big">${SUITS[c.s]}</span>`;
+    el.setAttribute('aria-label', `${RANKS[c.r]} de ${['ouros', 'espadas', 'copas', 'paus'][c.s]}${H && isManilha(c) ? ' (manilha)' : ''}`);
+    return el;
+  }
+
+  /* ---------- Partida ---------- */
+  $('start').addEventListener('click', () => {
+    names = readNames(!vsCpu);
+    $('n1').textContent = names[1];
+    $('n2').textContent = names[2];
+    score = { 1: 0, 2: 0 };
+    mao = Math.random() < 0.5 ? 1 : 2;
+    over = false;
+    resetQuit();
+    $('quit').dataset.free = '0';
+    show('screen-game');
+    newHand();
+  });
+
+  const human = p => !(vsCpu && p === 2);
+  const me = () => vsCpu ? 1 : (shownTo || 1);
+
+  function newHand() {
+    clearTimers();
+    const d = deck();
+    H = {
+      hands: { 1: d.splice(0, 3), 2: d.splice(0, 3) },
+      vira: d.pop(),
+      vazas: [], table: { 1: null, 2: null },
+      leader: mao, turn: mao, value: 1, lastRaiser: null, pending: null,
+      done: false, noTruco: false, firstToPlay: mao,
+    };
+    H.manilha = (H.vira.r + 1) % 10;
+    $('next').hidden = true;
+    $('log').textContent = `${names[mao]} é a mão (joga primeiro).`;
+
+    // Mão de onze / mão de ferro
+    const at11 = [1, 2].filter(p => score[p] === 11);
+    if (at11.length === 2) { H.noTruco = true; $('log').textContent = 'Mão de ferro: os dois com 11, vale 1 e não tem truco.'; }
+    else if (at11.length === 1) {
+      H.noTruco = true;
+      H.onze = at11[0];
+      return askActor(H.onze, () => decideOnze());
+    }
+    nextAction();
+  }
+
+  // Em dupla, antes de alguém agir, o aparelho passa pra essa pessoa
+  function askActor(p, fn) {
+    if (vsCpu || shownTo === p) { render(); return fn(); }
+    $('handoff-title').textContent = `Passe pra ${names[p]}`;
+    $('handoff-text').textContent = `Só ${names[p]} pode ver as cartas agora. Não vale espiar 👀`;
+    afterHandoff = () => { shownTo = p; show('screen-game'); render(); fn(); };
+    show('screen-handoff');
+  }
+  let afterHandoff = null;
+  $('handoff-ok').addEventListener('click', () => afterHandoff && afterHandoff());
+
+  function decideOnze() {
+    const p = H.onze;
+    if (!human(p)) {
+      const strong = strength(H.hands[p]) >= 15;
+      $('log').textContent = strong ? 'Mão de onze: o computador resolveu jogar (vale 3).' : 'Mão de onze: o computador correu.';
+      if (strong) { H.value = 3; return later(nextAction, 900); }
+      return later(() => endHand(3 - p, 'O computador correu da mão de onze.'), 900);
+    }
+    setStatus(`Mão de onze! ${vsCpu ? 'Você vê' : `${names[p]} vê`} as cartas: jogar (vale 3) ou correr (o outro ganha 1)?`);
+    actions([
+      ['Jogar valendo 3', () => { H.value = 3; nextAction(); }],
+      ['Correr', () => endHand(3 - p, `${names[p]} correu da mão de onze.`)],
+    ]);
+  }
+
+  // Força da mão (pro computador decidir)
+  function strength(cards) {
+    return cards.reduce((n, c) => n + (isManilha(c) ? 10 + c.s : c.r) , 0);
+  }
+
+  function nextAction() {
+    if (H.done) return;
+    if (H.pending) {
+      const p = 3 - H.pending.by;
+      return askActor(p, () => respondPrompt(p));
+    }
+    const p = H.turn;
+    askActor(p, () => turnPrompt(p));
+  }
+
+  function turnPrompt(p) {
+    render();
+    if (!human(p)) {
+      setStatus('Computador está pensando...');
+      return later(cpuTurn, 800);
+    }
+    setStatus(vsCpu ? 'Sua vez: jogue uma carta' : `Vez de ${names[p]}: jogue uma carta`);
+    const acts = [];
+    if (canRaise(p)) acts.push([RAISE_NAME[RAISE[H.value]], () => callTruco(p), 'truco']);
+    actions(acts);
+  }
+
+  function canRaise(p) {
+    return !H.noTruco && !H.pending && H.value < 12 && H.lastRaiser !== p && !H.done;
+  }
+
+  function callTruco(p) {
+    H.pending = { by: p, to: RAISE[H.value] };
+    $('log').textContent = `${names[p]} pediu ${RAISE_NAME[H.pending.to].replace('!', '')}! 📣`;
+    actions([]);
+    nextAction();
+  }
+
+  function respondPrompt(p) {
+    render();
+    const pd = H.pending;
+    if (!human(p)) {
+      setStatus('Computador está pensando no pedido...');
+      return later(() => cpuRespond(p), 1000);
+    }
+    setStatus(`${names[pd.by]} pediu ${RAISE_NAME[pd.to]} ${vsCpu ? 'Você aceita?' : `${names[p]}, aceita?`}`);
+    const acts = [
+      [`Aceitar (vale ${pd.to})`, () => respond(p, 'accept')],
+      [`Correr (${names[pd.by]} ganha ${H.value})`, () => respond(p, 'run')],
+    ];
+    if (pd.to < 12) acts.push([`${RAISE_NAME[RAISE[pd.to]]} (aumentar)`, () => respond(p, 'raise'), 'truco']);
+    actions(acts);
+  }
+
+  function respond(p, how) {
+    const pd = H.pending;
+    actions([]);
+    if (how === 'run') {
+      H.pending = null;
+      return endHand(pd.by, `${names[p]} correu. ${names[pd.by]} ganha ${H.value} ${H.value === 1 ? 'ponto' : 'pontos'}.`);
+    }
+    H.value = pd.to;
+    H.lastRaiser = pd.by;
+    if (how === 'raise') {
+      H.pending = { by: p, to: RAISE[pd.to] };
+      H.lastRaiser = p;
+      $('log').textContent = `${names[p]} aceitou e pediu ${RAISE_NAME[H.pending.to].replace('!', '')}! 📣`;
+    } else {
+      H.pending = null;
+      $('log').textContent = `${names[p]} aceitou. A mão vale ${H.value}.`;
+    }
+    render();
+    nextAction();
+  }
+
+  function play(p, idx) {
+    if (H.done || H.pending || H.turn !== p) return;
+    const c = H.hands[p].splice(idx, 1)[0];
+    H.table[p] = c;
+    actions([]);
+    render(p);
+    if (!H.table[3 - p]) {
+      H.turn = 3 - p;
+      return nextAction();
+    }
+    // os dois jogaram: decide a rodada
+    later(resolveVaza, 900);
+  }
+
+  function resolveVaza() {
+    const a = power(H.table[1]), b = power(H.table[2]);
+    const w = a === b ? 0 : (a > b ? 1 : 2);
+    H.vazas.push(w);
+    H.lastWin = w;
+    $('log').textContent = w ? `${names[w]} ganhou a rodada.` : 'Rodada empatada (cangou).';
+    render(null, w);
+    const result = handWinner();
+    later(() => {
+      if (result !== null) {
+        if (result === 0) return endHand(0, 'As três rodadas empataram: ninguém pontua.');
+        return endHand(result, `${names[result]} ganhou a mão!`);
+      }
+      // quem ganhou a rodada começa a próxima; empate: quem começou essa
+      H.leader = w || H.leader;
+      H.turn = H.leader;
+      H.table = { 1: null, 2: null };
+      nextAction();
+    }, 1100);
+  }
+
+  // null = ainda não acabou; 0 = ninguém; 1 ou 2 = vencedor
+  function handWinner() {
+    const v = H.vazas;
+    const wins = p => v.filter(x => x === p).length;
+    if (wins(1) >= 2) return 1;
+    if (wins(2) >= 2) return 2;
+    if (v.length >= 2) {
+      // empate na primeira: quem ganhar a seguinte leva
+      if (v[0] === 0 && v[1] !== 0) return v[1];
+      // ganhou a primeira e empatou a seguinte: quem ganhou a primeira leva
+      if (v[0] !== 0 && v[1] === 0) return v[0];
+    }
+    if (v.length === 3) {
+      if (v[2] === 0) return v[0] || v[1] || 0; // empatou a última: vale quem ganhou a primeira
+      return v[2];
+    }
+    return null;
+  }
+
+  function endHand(winner, msg) {
+    H.done = true;
+    clearTimers();
+    actions([]);
+    if (winner) score[winner] = Math.min(12, score[winner] + H.value);
+    $('s1').textContent = score[1];
+    $('s2').textContent = score[2];
+    render();
+    if (score[1] >= 12 || score[2] >= 12) {
+      const w = score[1] >= 12 ? 1 : 2;
+      over = true;
+      setStatus(`${msg} ${vsCpu ? (w === 1 ? 'Você venceu a partida! 🏆' : 'O computador venceu a partida.') : `${names[w]} venceu a partida! 🏆`}`, true);
+      $('next').textContent = 'Nova partida';
+      $('quit').dataset.free = '1';
+      $('quit').textContent = 'Trocar modo';
+    } else {
+      setStatus(`${msg}${winner ? ` (+${H.value})` : ''}`, true);
+      $('next').textContent = 'Próxima mão';
+    }
+    $('next').hidden = false;
+  }
+
+  $('next').addEventListener('click', () => {
+    if (over) { score = { 1: 0, 2: 0 }; over = false; $('s1').textContent = $('s2').textContent = '0'; $('quit').dataset.free = '0'; resetQuit(); }
+    mao = 3 - mao;
+    newHand();
+  });
+
+  /* ---------- Computador ---------- */
+  function cpuTurn() {
+    const p = 2, hand = H.hands[p];
+    // às vezes pede truco: mão forte, ou um blefe de vez em quando
+    if (canRaise(p)) {
+      const s = hand.map(power).sort((a, b) => b - a);
+      const wonFirst = H.vazas[0] === p;
+      const good = (s[0] >= 10 && (s[1] ?? 0) >= 7) || (wonFirst && s[0] >= 8) || s[0] >= 12;
+      if ((good && Math.random() < 0.7) || Math.random() < 0.08) { callTruco(p); return; }
+    }
+    const opp = H.table[1];
+    let idx;
+    const order = hand.map((c, i) => ({ i, v: power(c) })).sort((a, b) => a.v - b.v);
+    if (opp) {
+      // responde: menor carta que ganha; se não dá, a menor de todas
+      const beat = order.find(o => o.v > power(opp));
+      const tie = order.find(o => o.v === power(opp));
+      idx = beat ? beat.i : (tie && H.vazas[0] === p ? tie.i : order[0].i);
+    } else {
+      // começa: na primeira rodada joga uma do meio; depois a mais forte se precisa ganhar
+      if (H.vazas.length === 0) idx = order[Math.min(1, order.length - 1)].i;
+      else if (H.vazas[0] === p) idx = order[0].i;
+      else idx = order[order.length - 1].i;
+    }
+    play(p, idx);
+  }
+
+  function cpuRespond(p) {
+    const hand = H.hands[p].map(power).sort((a, b) => b - a);
+    const wins = H.vazas.filter(x => x === p).length, losses = H.vazas.filter(x => x === 3 - p).length;
+    let s = (hand[0] ?? 0) + (hand[1] ?? 0) * 0.6 + wins * 6 - losses * 6;
+    if (H.table[p]) s += power(H.table[p]) * 0.5;
+    s += Math.random() * 4 - 2;
+    const to = H.pending.to;
+    if (s >= 17 && to < 12 && Math.random() < 0.5) return respond(p, 'raise');
+    if (s >= 9 + to / 3) return respond(p, 'accept');
+    if (Math.random() < 0.12) return respond(p, 'accept'); // às vezes paga pra ver
+    respond(p, 'run');
+  }
+
+  /* ---------- Tela ---------- */
+  function actions(list) {
+    const box = $('actions');
+    box.innerHTML = '';
+    list.forEach(([label, fn, id]) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      if (id) b.id = id; else b.className = 'secondary';
+      b.addEventListener('click', fn);
+      box.appendChild(b);
+    });
+  }
+
+  function render(justPlayed = null, vazaWinner = null) {
+    const m = me(), o = 3 - m;
+    $('value').textContent = `Valendo ${H.value}`;
+    $('manilha').textContent = `Manilha: ${RANKS[H.manilha]}`;
+    [...$('vazas').children].forEach((dot, k) => { const v = H.vazas[k]; dot.className = v === undefined ? '' : (v === 0 ? 'tie' : 'w' + v); });
+    $('vira').innerHTML = '';
+    $('vira').appendChild(cardEl(H.vira, true));
+    $('vira').firstChild.classList.remove('manilha');
+    $('opp-label').textContent = names[o];
+    const oh = $('opp-hand');
+    oh.innerHTML = '';
+    H.hands[o].forEach(c => oh.appendChild(cardEl(H.done ? c : null, true)));
+    for (const [slot, p] of [['slot-opp', o], ['slot-me', m]]) {
+      const el = $(slot);
+      el.innerHTML = '';
+      if (H.table[p]) {
+        const c = cardEl(H.table[p]);
+        if (justPlayed === p) c.classList.add('enter');
+        if (vazaWinner === p) c.classList.add('win');
+        el.appendChild(c);
+      }
+    }
+    $('hand-title').textContent = vsCpu ? 'Suas cartas' : `Cartas de ${names[m]}`;
+    const hand = $('hand');
+    hand.innerHTML = '';
+    const myTurn = !H.done && !H.pending && H.turn === m && human(m) && !H.table[m] && !(H.onze && H.value === 1 && score[H.onze] === 11 && H.vazas.length === 0 && !H.onzeOk);
+    hand.classList.toggle('wait', !myTurn);
+    H.hands[m].forEach((c, i) => {
+      const b = document.createElement('button');
+      b.appendChild(cardEl(c));
+      b.disabled = !myTurn;
+      b.addEventListener('click', () => play(m, i));
+      hand.appendChild(b);
+    });
+    $('box1').className = !H.done && H.turn === 1 ? 'turn1' : '';
+    $('box2').className = !H.done && H.turn === 2 ? 'turn2' : '';
+  }
+
+  resetQuit = armQuit($('quit'), () => { clearTimers(); over = true; show('screen-setup'); });
+</script>
+<script>
+  // Botão de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.dispatchEvent(new CustomEvent('tema'));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    apply(read());
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quatro em Linha</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #d9433b;
+    --p2: #e8b40c;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --frame: #2f6fdb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --p1: #ff7a70;
+      --p2: #f2c94c;
+      --gold: #f2c94c;
+      --ok: #5fd08e;
+      --bad: #ff7a70;
+      --border: #34313b;
+      --frame: #2c4f9e;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #ff7a70;
+    --p2: #f2c94c;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --frame: #2c4f9e;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #d9433b;
+    --p2: #e8b40c;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --frame: #2f6fdb;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #ff7a70;
+    --p2: #f2c94c;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --frame: #2c4f9e;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .back-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+  .back-link:hover { color: var(--text); }
+  .tema-btn {
+    padding: 6px 12px; font-size: 0.85rem; font-weight: 600;
+    background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 16px; }
+  button {
+    font: inherit; font-weight: 700; border: none; border-radius: 999px; padding: 12px 22px;
+    cursor: pointer; background: var(--text); color: var(--bg);
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .seg button { border-radius: 12px; background: transparent; color: var(--text); border: 2px solid var(--border); padding: 10px; }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 14px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field input:disabled { opacity: 0.6; }
+  .field input:focus { outline: none; border-color: var(--text); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+  .score { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .score > div {
+    flex: 1; max-width: 160px; min-width: 0; background: var(--card); border: 2px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; text-align: center; transition: border-color 0.2s;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .turn1 { border-color: var(--p1); }
+  .score .turn2 { border-color: var(--p2); }
+  .c1 { color: var(--p1); } .c2 { color: var(--p2); } .cg { color: var(--gold); }
+  .status { text-align: center; font-size: 1.1rem; font-weight: 700; min-height: 1.5em; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .status.end { color: var(--gold); font-size: 1.3rem; }
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+
+  .grid-wrap { width: min(100%, 440px); margin: 0 auto 14px; }
+  .board {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    padding: 10px;
+    background: var(--frame);
+    border-radius: 16px;
+    box-shadow: inset 0 -6px 0 color-mix(in srgb, #000000 20%, var(--frame));
+    overflow: hidden;
+  }
+  .col { display: grid; grid-template-rows: repeat(6, 1fr); gap: 6px; padding: 0; background: transparent; border-radius: 10px; cursor: pointer; }
+  .col:disabled { cursor: default; opacity: 1; }
+  .col:not(:disabled):hover .hole:not(.filled) { background: color-mix(in srgb, var(--frame) 30%, var(--bg)); }
+  .hole {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--bg);
+    box-shadow: inset 0 3px 4px rgba(0, 0, 0, 0.3);
+  }
+  .disc {
+    position: absolute;
+    inset: 6%;
+    border-radius: 50%;
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22);
+  }
+  .disc.d1 { background: var(--p1); }
+  .cy { color: color-mix(in srgb, var(--p2) 80%, var(--text)); }
+  .disc.d2 { background: var(--p2); }
+  .disc.drop { animation: fall 0.32s cubic-bezier(0.5, 0, 1, 1); }
+  @keyframes fall { from { transform: translateY(calc(var(--n) * -112%)); } }
+  .disc.win { box-shadow: 0 0 0 4px var(--text), inset 0 -4px 0 rgba(0, 0, 0, 0.22); animation: blink 0.8s ease-in-out infinite; }
+  @keyframes blink { 50% { transform: scale(0.86); } }
+  @media (prefers-reduced-motion: reduce) { .disc.drop, .disc.win { animation: none; } }
+  .score .nm { font-style: normal; }
+  .chip-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 4px; }
+  .chip-dot.d1 { background: var(--p1); }
+  .chip-dot.d2 { background: var(--p2); }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Quatro em linha 🔴🟡</h1>
+
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>contra o computador</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>no mesmo aparelho</small></button>
+      </div>
+
+      <div id="level-group">
+        <p class="group-label">Nível do computador</p>
+        <div class="seg" id="level">
+          <button data-depth="2" aria-pressed="false">Fácil</button>
+          <button data-depth="4" aria-pressed="true">Médio</button>
+          <button data-depth="8" aria-pressed="false">Difícil</button>
+        </div>
+      </div>
+      <div class="field f1">
+        <label for="name1" id="label1">Seu nome</label>
+        <input id="name1" maxlength="20" placeholder="Você" autocomplete="off">
+      </div>
+      <div class="field f2" id="field2" hidden>
+        <label for="name2">Jogador 2</label>
+        <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+      </div>
+
+      <p class="rules">Solte as fichas nas colunas. Quem alinhar 4 da sua cor, na horizontal, vertical ou diagonal, vence.</p>
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game">
+    <div class="score">
+      <div id="box1"><span class="c1" id="s1">0</span><small><i class="chip-dot d1"></i><em class="nm" id="n1"></em></small></div>
+      <div><span id="sd">0</span><small>Empates</small></div>
+      <div id="box2"><span class="cy" id="s2">0</span><small><i class="chip-dot d2"></i><em class="nm" id="n2"></em></small></div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="grid-wrap"><div class="board" id="board"></div></div>
+    <div class="controls">
+      <button id="again" hidden>Nova partida</button>
+      <button id="quit" class="secondary" data-label="Trocar modo" data-free="1">Trocar modo</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+  }
+  function setStatus(text, end = false) {
+    const s = $('status'); if (!s) return;
+    s.textContent = text; s.classList.toggle('end', end);
+  }
+  // Nomes dos dois jogadores a partir dos campos name1/name2
+  function readNames(duo, def1 = 'Você', def2 = 'Computador') {
+    let a = ($('name1') && $('name1').value.trim()) || (duo ? 'Jogador 1' : def1);
+    let b = duo ? (($('name2') && $('name2').value.trim()) || 'Jogador 2') : def2;
+    if (a === b) { a += ' (1)'; b += ' (2)'; }
+    return { 1: a, 2: b };
+  }
+  // Confirmação de "Abandonar" dentro da página (toque duas vezes)
+  function armQuit(btn, onQuit) {
+    let armed = false, t;
+    const reset = () => { armed = false; clearTimeout(t); btn.textContent = btn.dataset.label || 'Abandonar'; };
+    btn.addEventListener('click', () => {
+      if (btn.dataset.free === '1' || armed) { reset(); onQuit(); return; }
+      armed = true; btn.textContent = 'Toque de novo pra abandonar';
+      t = setTimeout(reset, 3000);
+    });
+    return reset;
+  }
+  // Recorde guardado só neste navegador
+  function readBest(key) { try { const v = localStorage.getItem(key); return v === null ? null : JSON.parse(v); } catch { return null; } }
+  function saveBest(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+
+
+  const W = 7, H = 6;
+  let vsCpu = true, depth = 4, names, score, board, turn, starter, over, busy;
+
+  segmented($('mode'), b => {
+    vsCpu = b.dataset.mode === 'solo';
+    $('level-group').hidden = !vsCpu;
+    $('field2').hidden = vsCpu;
+    $('label1').textContent = vsCpu ? 'Seu nome' : 'Jogador 1';
+  });
+  segmented($('level'), b => { depth = Number(b.dataset.depth); });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') (id === 'name1' && !vsCpu) ? $('name2').focus() : $('start').click();
+  }));
+
+  // Monta as colunas
+  const cols = [];
+  for (let c = 0; c < W; c++) {
+    const col = document.createElement('button');
+    col.className = 'col';
+    col.setAttribute('aria-label', `Coluna ${c + 1}`);
+    for (let r = 0; r < H; r++) col.appendChild(Object.assign(document.createElement('span'), { className: 'hole' }));
+    col.addEventListener('click', () => humanDrop(c));
+    $('board').appendChild(col);
+    cols.push(col);
+  }
+  const holeAt = (r, c) => cols[c].children[r];
+
+  $('start').addEventListener('click', () => {
+    names = readNames(!vsCpu);
+    $('n1').textContent = names[1];
+    $('n2').textContent = names[2];
+    score = { 1: 0, 2: 0, draw: 0 };
+    starter = 1;
+    updateScore();
+    newGame();
+    show('screen-game');
+  });
+
+  function newGame() {
+    board = Array(W * H).fill(0);
+    document.querySelectorAll('.disc').forEach(d => d.remove());
+    turn = starter;
+    over = false;
+    busy = false;
+    $('again').hidden = true;
+    prompt();
+  }
+
+  function prompt() {
+    const who = vsCpu ? (turn === 1 ? 'Sua vez' : 'Computador está pensando...') : `Vez de ${names[turn]}`;
+    setStatus(who);
+    $('box1').className = turn === 1 && !over ? 'turn1' : '';
+    $('box2').className = turn === 2 && !over ? 'turn2' : '';
+    lock();
+    if (vsCpu && turn === 2 && !over) {
+      busy = true; lock();
+      setTimeout(() => { const c = bestMove(board, depth); busy = false; drop(c); }, 280);
+    }
+  }
+
+  function lock() {
+    cols.forEach((col, c) => { col.disabled = over || busy || (vsCpu && turn === 2) || board[c] !== 0; });
+  }
+
+  function updateScore() {
+    $('s1').textContent = score[1];
+    $('s2').textContent = score[2];
+    $('sd').textContent = score.draw;
+  }
+
+  function humanDrop(c) {
+    if (over || busy || (vsCpu && turn === 2)) return;
+    drop(c);
+  }
+
+  function lowest(b, c) {
+    for (let r = H - 1; r >= 0; r--) if (!b[r * W + c]) return r;
+    return -1;
+  }
+
+  function drop(c) {
+    const r = lowest(board, c);
+    if (r < 0) return;
+    board[r * W + c] = turn;
+    const d = document.createElement('span');
+    d.className = `disc d${turn} drop`;
+    d.style.setProperty('--n', r + 1);
+    holeAt(r, c).appendChild(d);
+    holeAt(r, c).classList.add('filled');
+    const line = winLine(board, r, c);
+    if (line) return end(turn, line);
+    if (board.every(Boolean)) return end(0);
+    turn = 3 - turn;
+    prompt();
+  }
+
+  function winLine(b, r, c) {
+    const p = b[r * W + c];
+    for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+      const cells = [[r, c]];
+      for (const s of [1, -1]) {
+        let rr = r + dr * s, cc = c + dc * s;
+        while (rr >= 0 && rr < H && cc >= 0 && cc < W && b[rr * W + cc] === p) { cells.push([rr, cc]); rr += dr * s; cc += dc * s; }
+      }
+      if (cells.length >= 4) return cells;
+    }
+    return null;
+  }
+
+  function end(winner, line) {
+    over = true;
+    lock();
+    if (winner) {
+      score[winner]++;
+      line.forEach(([r, c]) => holeAt(r, c).querySelector('.disc').classList.add('win'));
+      setStatus(vsCpu ? (winner === 1 ? 'Você venceu! 🎉' : 'O computador venceu!') : `${names[winner]} venceu! 🎉`, true);
+    } else {
+      score.draw++;
+      setStatus('Empate! A grade encheu.', true);
+    }
+    updateScore();
+    $('box1').className = $('box2').className = '';
+    starter = 3 - starter; // quem começa alterna
+    $('again').hidden = false;
+    $('again').focus();
+  }
+
+  /* ---------- Computador (minimax com poda alfa-beta) ---------- */
+  const ORDER = [3, 2, 4, 1, 5, 0, 6];
+  function windowScore(a, b2, c2, d2, me) {
+    const cells = [a, b2, c2, d2];
+    const mine = cells.filter(x => x === me).length;
+    const theirs = cells.filter(x => x === 3 - me).length;
+    if (mine && theirs) return 0;
+    if (mine === 3) return 6;
+    if (mine === 2) return 2;
+    if (theirs === 3) return -7;
+    if (theirs === 2) return -2;
+    return 0;
+  }
+  function evaluate(b, me) {
+    let s = 0;
+    for (let r = 0; r < H; r++) if (b[r * W + 3] === me) s += 3; else if (b[r * W + 3] === 3 - me) s -= 3;
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+      if (c + 3 < W) s += windowScore(b[r*W+c], b[r*W+c+1], b[r*W+c+2], b[r*W+c+3], me);
+      if (r + 3 < H) s += windowScore(b[r*W+c], b[(r+1)*W+c], b[(r+2)*W+c], b[(r+3)*W+c], me);
+      if (r + 3 < H && c + 3 < W) s += windowScore(b[r*W+c], b[(r+1)*W+c+1], b[(r+2)*W+c+2], b[(r+3)*W+c+3], me);
+      if (r + 3 < H && c - 3 >= 0) s += windowScore(b[r*W+c], b[(r+1)*W+c-1], b[(r+2)*W+c-2], b[(r+3)*W+c-3], me);
+    }
+    return s;
+  }
+  function negamax(b, d, me, alpha, beta) {
+    let any = false;
+    for (const c of ORDER) {
+      const r = lowest(b, c);
+      if (r < 0) continue;
+      any = true;
+      b[r * W + c] = me;
+      const won = winLine(b, r, c);
+      b[r * W + c] = 0;
+      if (won) return 100000 + d; // ganha já: quanto antes, melhor
+    }
+    if (!any) return 0;
+    if (d === 0) return evaluate(b, me);
+    let best = -Infinity;
+    for (const c of ORDER) {
+      const r = lowest(b, c);
+      if (r < 0) continue;
+      b[r * W + c] = me;
+      const v = -negamax(b, d - 1, 3 - me, -beta, -alpha);
+      b[r * W + c] = 0;
+      if (v > best) best = v;
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+  function bestMove(b0, d) {
+    const b = b0.slice();
+    let best = -Infinity, choice = null;
+    for (const c of ORDER) {
+      const r = lowest(b, c);
+      if (r < 0) continue;
+      b[r * W + c] = 2;
+      const v = winLine(b, r, c) ? 1e9 : -negamax(b, d - 1, 1, -Infinity, Infinity) + Math.random() * (d <= 2 ? 6 : 0.5);
+      b[r * W + c] = 0;
+      if (v > best) { best = v; choice = c; }
+    }
+    return choice;
+  }
+
+  $('again').addEventListener('click', newGame);
+  armQuit($('quit'), () => show('screen-setup'));
+</script>
+<script>
+  // Botão de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.dispatchEvent(new CustomEvent('tema'));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    apply(read());
+  })();
+</script>
+</body>
+</html>
