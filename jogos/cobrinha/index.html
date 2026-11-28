@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cobrinha</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --field: #e3eddc;
+    --field-alt: #d8e6cf;
+    --snake: #2e8a52;
+    --snake-head: #1d6b3c;
+    --food: #e0452f;
+    --border: #e2ddd2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --field: #1d2a20;
+      --field-alt: #223126;
+      --snake: #5fd08e;
+      --snake-head: #9be8b8;
+      --food: #ff6a4d;
+      --border: #34313b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --field: #1d2a20;
+    --field-alt: #223126;
+    --snake: #5fd08e;
+    --snake-head: #9be8b8;
+    --food: #ff6a4d;
+    --border: #34313b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 520px; }
+  .back-link { display: inline-block; color: var(--muted); text-decoration: none; font-weight: 600; margin-bottom: 8px; }
+  .back-link:hover { color: var(--text); }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 16px;
+  }
+
+  button {
+    font: inherit;
+    font-weight: 700;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 22px;
+    cursor: pointer;
+    background: var(--text);
+    color: var(--bg);
+  }
+  button.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--p1); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+  /* Configuração */
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .seg button {
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    border: 2px solid var(--border);
+    padding: 10px;
+  }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%;
+    font: inherit;
+    font-size: 1.1rem;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 2px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+  }
+  .field.f1 input:focus { outline: none; border-color: var(--p1); }
+  .field.f2 input:focus { outline: none; border-color: var(--p2); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+
+  /* Placar */
+  .score {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .score div {
+    flex: 1;
+    max-width: 150px;
+    min-width: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .csnake { color: var(--snake); }
+  .cgold { color: var(--gold); }
+
+  .who { text-align: center; font-weight: 700; margin: 0 0 6px; font-size: 1.1rem; overflow-wrap: anywhere; }
+  .who.t1 { color: var(--p1); }
+  .who.t2 { color: var(--p2); }
+
+  /* Campo */
+  .stage {
+    position: relative;
+    width: min(100%, 440px);
+    aspect-ratio: 1;
+    margin: 0 auto 14px;
+    touch-action: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 14px;
+    border: 3px solid var(--snake);
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px;
+    text-align: center;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+  }
+  .overlay h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
+  .overlay p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+
+  /* Direcional */
+  .pad {
+    display: grid;
+    grid-template-columns: repeat(3, 64px);
+    grid-template-rows: repeat(2, 56px);
+    gap: 8px;
+    justify-content: center;
+    margin: 0 auto 16px;
+  }
+  .pad button {
+    padding: 0;
+    border-radius: 14px;
+    background: var(--card);
+    color: var(--text);
+    border: 2px solid var(--border);
+    font-size: 1.4rem;
+    touch-action: manipulation;
+  }
+  .pad button:active { background: color-mix(in srgb, var(--snake) 25%, var(--card)); }
+  .pad .up { grid-column: 2; grid-row: 1; }
+  .pad .left { grid-column: 1; grid-row: 2; }
+  .pad .down { grid-column: 2; grid-row: 2; }
+  .pad .right { grid-column: 3; grid-row: 2; }
+  .keys-hint { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0 0 14px; }
+
+  /* Passe o aparelho / resultado */
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back-link" href="../index.html">← Jogos</a>
+  <h1>Cobrinha 🐍</h1>
+
+  <!-- Configuração -->
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>bata seu recorde</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>um de cada vez</small></button>
+      </div>
+
+      <p class="group-label">Velocidade</p>
+      <div class="seg" id="speed">
+        <button data-ms="170" aria-pressed="false">🐢 Devagar</button>
+        <button data-ms="120" aria-pressed="true">🐍 Normal</button>
+        <button data-ms="80" aria-pressed="false">⚡ Rápido</button>
+      </div>
+
+      <p class="group-label">Bordas</p>
+      <div class="seg" id="walls">
+        <button data-walls="1" aria-pressed="true">🧱 Batem<small>encostou, perdeu</small></button>
+        <button data-walls="0" aria-pressed="false">🌀 Atravessam<small>sai do outro lado</small></button>
+      </div>
+
+      <div id="duo-fields" hidden>
+        <div class="field f1">
+          <label for="name1">Jogador 1</label>
+          <input id="name1" maxlength="20" placeholder="Jogador 1" autocomplete="off">
+        </div>
+        <div class="field f2">
+          <label for="name2">Jogador 2</label>
+          <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+        </div>
+        <p class="rules">Cada um joga uma partida, um depois do outro. Ganha quem fizer mais pontos.</p>
+      </div>
+
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <!-- Passe o aparelho -->
+  <section class="screen" id="screen-handoff">
+    <div class="panel center">
+      <div class="big">🔁</div>
+      <h2 id="handoff-title"></h2>
+      <p id="handoff-text"></p>
+      <button id="handoff-ok">Começar minha vez</button>
+    </div>
+  </section>
+
+  <!-- Jogo -->
+  <section class="screen" id="screen-game">
+    <div class="score">
+      <div><span class="csnake" id="points">0</span><small>Pontos</small></div>
+      <div><span id="size">3</span><small>Tamanho</small></div>
+      <div><span class="cgold" id="best">–</span><small id="best-label">Recorde</small></div>
+    </div>
+    <p class="who" id="who" hidden></p>
+
+    <div class="stage" id="stage">
+      <canvas id="canvas" aria-label="Campo da cobrinha"></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="ov-title">Pronto?</h2>
+        <p id="ov-text">Use as setas, deslize o dedo no campo ou os botões abaixo.</p>
+        <button id="ov-btn">Começar</button>
+      </div>
+    </div>
+
+    <div class="pad" aria-label="Direcional">
+      <button class="up" data-dir="up" aria-label="Cima">▲</button>
+      <button class="left" data-dir="left" aria-label="Esquerda">◀</button>
+      <button class="down" data-dir="down" aria-label="Baixo">▼</button>
+      <button class="right" data-dir="right" aria-label="Direita">▶</button>
+    </div>
+    <p class="keys-hint">Teclado: setas ou WASD · Espaço pausa</p>
+
+    <div class="controls">
+      <button id="pause" class="secondary">⏸ Pausar</button>
+      <button id="to-setup" class="secondary">Trocar modo</button>
+    </div>
+  </section>
+
+  <!-- Resultado da dupla -->
+  <section class="screen" id="screen-result">
+    <div class="panel center">
+      <div class="big" id="result-icon">🏆</div>
+      <h2 id="result-title"></h2>
+      <p id="result-detail"></p>
+      <div class="controls">
+        <button id="again">Jogar de novo</button>
+        <button id="change" class="secondary">Trocar modo</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const G = 20; // casas por lado
+  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+  let duo = false, baseMs = 120, walls = true;
+  const names = { 1: 'Jogador 1', 2: 'Jogador 2' };
+  const results = { 1: null, 2: null };
+  let player = 1;
+
+  // Estado da partida
+  let snake, dir, queue, food, points, ms, state, timer;
+  // state: 'ready' | 'running' | 'paused' | 'over'
+
+  /* ---------- Configuração ---------- */
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  segmented($('mode'), b => { duo = b.dataset.mode === 'duo'; $('duo-fields').hidden = !duo; });
+  segmented($('speed'), b => { baseMs = Number(b.dataset.ms); });
+  segmented($('walls'), b => { walls = b.dataset.walls === '1'; });
+
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+    if (id === 'screen-game') resize();
+  }
+
+  $('start').addEventListener('click', () => {
+    if (duo) {
+      names[1] = $('name1').value.trim() || 'Jogador 1';
+      names[2] = $('name2').value.trim() || 'Jogador 2';
+      if (names[1] === names[2]) { names[1] += ' (1)'; names[2] += ' (2)'; }
+      results[1] = results[2] = null;
+      handoff(1);
+    } else {
+      newGame();
+      show('screen-game');
+    }
+  });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') id === 'name1' ? $('name2').focus() : $('start').click();
+  }));
+
+  function handoff(pn) {
+    player = pn;
+    $('handoff-title').textContent = `Vez de ${names[pn]}`;
+    $('handoff-text').textContent = pn === 1
+      ? `${names[1]} joga primeiro. Depois é a vez de ${names[2]}.`
+      : `${names[1]} fez ${results[1]} ${results[1] === 1 ? 'ponto' : 'pontos'}. Consegue passar?`;
+    show('screen-handoff');
+  }
+  $('handoff-ok').addEventListener('click', () => { newGame(); show('screen-game'); });
+
+  /* ---------- Recorde (só neste navegador) ---------- */
+  const bestKey = () => `cobrinha-best-${baseMs}-${walls ? 'paredes' : 'livre'}`;
+  function readBest() {
+    try { const v = Number(localStorage.getItem(bestKey())); return v > 0 ? v : 0; } catch { return 0; }
+  }
+  function saveBest(v) {
+    try { localStorage.setItem(bestKey(), String(v)); } catch {}
+  }
+
+  /* ---------- Partida ---------- */
+  function newGame() {
+    clearTimeout(timer);
+    const mid = Math.floor(G / 2);
+    snake = [[mid - 1, mid], [mid - 2, mid], [mid - 3, mid]]; // cabeça primeiro
+    dir = 'right';
+    queue = [];
+    points = 0;
+    ms = baseMs;
+    placeFood();
+    state = 'ready';
+    if (duo) {
+      $('who').hidden = false;
+      $('who').textContent = `Vez de ${names[player]}`;
+      $('who').className = 'who t' + player;
+      $('best-label').textContent = player === 2 ? names[1] : 'Adversário';
+      $('best').textContent = player === 2 ? results[1] : '–';
+    } else {
+      $('who').hidden = true;
+      $('best-label').textContent = 'Recorde';
+      $('best').textContent = readBest() || '–';
+    }
+    overlay('Pronto?', 'Use as setas, deslize o dedo no campo ou os botões abaixo.', 'Começar');
+    updateHud();
+    draw();
+  }
+
+  function placeFood() {
+    const busy = new Set(snake.map(([x, y]) => y * G + x));
+    const free = [];
+    for (let i = 0; i < G * G; i++) if (!busy.has(i)) free.push(i);
+    if (!free.length) { food = null; return; }
+    const i = free[Math.floor(Math.random() * free.length)];
+    food = [i % G, Math.floor(i / G)];
+  }
+
+  function updateHud() {
+    $('points').textContent = points;
+    $('size').textContent = snake.length;
+    $('pause').textContent = state === 'paused' ? '▶ Continuar' : '⏸ Pausar';
+    $('pause').disabled = state === 'ready' || state === 'over';
+  }
+
+  function overlay(title, text, btn) {
+    $('ov-title').textContent = title;
+    $('ov-text').textContent = text;
+    $('ov-btn').textContent = btn;
+    $('overlay').hidden = false;
+  }
+
+  function run() {
+    state = 'running';
+    $('overlay').hidden = true;
+    updateHud();
+    clearTimeout(timer);
+    timer = setTimeout(tick, ms);
+  }
+
+  function pause() {
+    if (state !== 'running') return;
+    state = 'paused';
+    clearTimeout(timer);
+    overlay('Pausado', 'Toque em continuar quando quiser.', 'Continuar');
+    updateHud();
+  }
+
+  $('ov-btn').addEventListener('click', () => {
+    if (state === 'ready' || state === 'paused') run();
+    else if (state === 'over') afterOver();
+  });
+  $('pause').addEventListener('click', () => state === 'paused' ? run() : pause());
+
+  function turn(d) {
+    if (state === 'ready') run();
+    if (state !== 'running') return;
+    // Compara com a última direção da fila, pra não dar meia-volta entre dois passos
+    const last = queue.length ? queue[queue.length - 1] : dir;
+    if (d === last || d === OPPOSITE[last] || queue.length >= 2) return;
+    queue.push(d);
+  }
+
+  function tick() {
+    if (queue.length) dir = queue.shift();
+    const [dx, dy] = DIRS[dir];
+    let [x, y] = snake[0];
+    x += dx; y += dy;
+    if (!walls) { x = (x + G) % G; y = (y + G) % G; }
+
+    const eating = food && x === food[0] && y === food[1];
+    // A ponta do rabo sai neste passo (se não comeu), então pode ocupar a casa dela
+    const body = eating ? snake : snake.slice(0, -1);
+    const hitWall = x < 0 || y < 0 || x >= G || y >= G;
+    if (hitWall || body.some(([bx, by]) => bx === x && by === y)) return gameOver(hitWall ? 'Bateu na parede!' : 'Mordeu o próprio rabo!');
+
+    snake.unshift([x, y]);
+    if (eating) {
+      points++;
+      ms = Math.max(45, Math.round(ms * 0.97)); // acelera um pouco a cada comida
+      placeFood();
+      if (!food) { draw(); return gameOver('Encheu o campo inteiro! 🏆'); }
+    } else {
+      snake.pop();
+    }
+    updateHud();
+    draw();
+    timer = setTimeout(tick, ms);
+  }
+
+  function gameOver(why) {
+    state = 'over';
+    clearTimeout(timer);
+    draw(true);
+    updateHud();
+    const pts = `${points} ${points === 1 ? 'ponto' : 'pontos'}`;
+    if (duo) {
+      results[player] = points;
+      overlay(why, `${names[player]} fez ${pts}.`, player === 1 ? `Passar pra ${names[2]}` : 'Ver resultado');
+    } else {
+      const best = readBest();
+      let text = `Você fez ${pts}.`;
+      if (points > best) {
+        saveBest(points);
+        $('best').textContent = points;
+        if (best) text += ' Novo recorde! 🏆';
+      }
+      overlay(why, text, 'Jogar de novo');
+    }
+    $('ov-btn').focus();
+  }
+
+  function afterOver() {
+    if (!duo) { newGame(); run(); return; }
+    if (player === 1) return handoff(2);
+    const [a, b] = [results[1], results[2]];
+    if (a === b) {
+      $('result-icon').textContent = '🤝';
+      $('result-title').textContent = 'Empate!';
+    } else {
+      $('result-icon').textContent = '🏆';
+      $('result-title').textContent = `${names[a > b ? 1 : 2]} venceu!`;
+    }
+    $('result-detail').textContent = `${names[1]}: ${a} · ${names[2]}: ${b}`;
+    show('screen-result');
+  }
+
+  $('again').addEventListener('click', () => { results[1] = results[2] = null; handoff(1); });
+  $('change').addEventListener('click', () => show('screen-setup'));
+  $('to-setup').addEventListener('click', () => { clearTimeout(timer); state = 'over'; show('screen-setup'); });
+
+  /* ---------- Controles ---------- */
+  const KEYS = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right',
+  };
+  document.addEventListener('keydown', e => {
+    if (!$('screen-game').classList.contains('active') || e.target.tagName === 'INPUT') return;
+    if (KEYS[e.key]) { e.preventDefault(); turn(KEYS[e.key]); return; }
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (state === 'running') pause();
+      else if (state === 'paused' || state === 'ready') run();
+    }
+  });
+  document.querySelectorAll('.pad button').forEach(b => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); turn(b.dataset.dir); });
+  });
+
+  // Deslizar o dedo no campo
+  let touchStart = null;
+  $('stage').addEventListener('pointerdown', e => { if (e.target.tagName !== 'BUTTON') touchStart = [e.clientX, e.clientY]; });
+  $('stage').addEventListener('pointermove', e => {
+    if (!touchStart) return;
+    const dx = e.clientX - touchStart[0], dy = e.clientY - touchStart[1];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+    touchStart = [e.clientX, e.clientY];
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => $('stage').addEventListener(ev, () => { touchStart = null; }));
+
+  // Pausa sozinho se a aba sair da tela
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+  /* ---------- Desenho ---------- */
+  const canvas = $('canvas');
+  const ctx = canvas.getContext('2d');
+  let px = 0;
+
+  function resize() {
+    const size = canvas.getBoundingClientRect().width;
+    if (!size) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    px = canvas.width / G;
+    if (snake) draw(state === 'over');
+  }
+  window.addEventListener('resize', resize);
+
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  function draw(dead = false) {
+    if (!px) return;
+    const c = { field: css('--field'), alt: css('--field-alt'), snake: css('--snake'), head: css('--snake-head'), food: css('--food'), bg: css('--bg') };
+    // Campo quadriculado
+    ctx.fillStyle = c.field;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = c.alt;
+    for (let y = 0; y < G; y++) for (let x = (y + 1) % 2; x < G; x += 2) {
+      // Arredonda as bordas pra não aparecer emenda entre as casas
+      const x0 = Math.round(x * px), y0 = Math.round(y * px);
+      ctx.fillRect(x0, y0, Math.round((x + 1) * px) - x0, Math.round((y + 1) * px) - y0);
+    }
+    // Comida
+    if (food) {
+      ctx.fillStyle = c.food;
+      ctx.beginPath();
+      ctx.arc((food[0] + 0.5) * px, (food[1] + 0.5) * px, px * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Cobra (do rabo pra cabeça)
+    for (let k = snake.length - 1; k >= 0; k--) {
+      const [x, y] = snake[k];
+      const pad = k === 0 ? px * 0.04 : px * 0.1;
+      ctx.fillStyle = k === 0 ? c.head : c.snake;
+      ctx.globalAlpha = dead && k !== 0 ? 0.6 : 1;
+      roundRect(x * px + pad, y * px + pad, px - pad * 2, px - pad * 2, px * 0.28);
+    }
+    ctx.globalAlpha = 1;
+    // Olhos
+    const [hx, hy] = snake[0];
+    const [dx, dy] = DIRS[dir];
+    const cx = (hx + 0.5) * px, cy = (hy + 0.5) * px;
+    ctx.fillStyle = c.bg;
+    for (const s of [-1, 1]) {
+      const ex = cx + dx * px * 0.18 + (dy ? s * px * 0.2 : 0);
+      const ey = cy + dy * px * 0.18 + (dx ? s * px * 0.2 : 0);
+      ctx.beginPath();
+      ctx.arc(ex, ey, px * (dead ? 0.06 : 0.1), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Redesenha se o tema mudar
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => snake && draw(state === 'over'));
+  new MutationObserver(() => snake && draw(state === 'over')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+</script>
+</body>
+</html>
