@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamão</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --wood: #c89b6a;
+    --wood-edge: #7a5a3a;
+    --tri-a: #7a3e2a;
+    --tri-b: #efe3cc;
+    --chk1: #f4efe4;
+    --chk1-edge: #9c9283;
+    --chk2: #3a2c22;
+    --chk2-edge: #120c08;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --ok: #5fd08e;
+      --bad: #ff7a70;
+      --border: #34313b;
+      --wood: #8f6a46;
+      --wood-edge: #5a4128;
+      --tri-a: #6a3222;
+      --tri-b: #cdbb98;
+      --chk1: #f4efe4;
+      --chk1-edge: #9c9283;
+      --chk2: #2c211a;
+      --chk2-edge: #000000;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --wood: #8f6a46;
+    --wood-edge: #5a4128;
+    --tri-a: #6a3222;
+    --tri-b: #cdbb98;
+    --chk1: #f4efe4;
+    --chk1-edge: #9c9283;
+    --chk2: #2c211a;
+    --chk2-edge: #000000;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --wood: #c89b6a;
+    --wood-edge: #7a5a3a;
+    --tri-a: #7a3e2a;
+    --tri-b: #efe3cc;
+    --chk1: #f4efe4;
+    --chk1-edge: #9c9283;
+    --chk2: #3a2c22;
+    --chk2-edge: #120c08;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --wood: #8f6a46;
+    --wood-edge: #5a4128;
+    --tri-a: #6a3222;
+    --tri-b: #cdbb98;
+    --chk1: #f4efe4;
+    --chk1-edge: #9c9283;
+    --chk2: #2c211a;
+    --chk2-edge: #000000;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 600px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .back-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+  .back-link:hover { color: var(--text); }
+  .tema-btn {
+    padding: 6px 12px; font-size: 0.85rem; font-weight: 600;
+    background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 16px; }
+  button {
+    font: inherit; font-weight: 700; border: none; border-radius: 999px; padding: 12px 22px;
+    cursor: pointer; background: var(--text); color: var(--bg);
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .seg button { border-radius: 12px; background: transparent; color: var(--text); border: 2px solid var(--border); padding: 10px; }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 14px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field input:disabled { opacity: 0.6; }
+  .field input:focus { outline: none; border-color: var(--text); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+  .score { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .score > div {
+    flex: 1; max-width: 160px; min-width: 0; background: var(--card); border: 2px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; text-align: center; transition: border-color 0.2s;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .turn1 { border-color: var(--p1); }
+  .score .turn2 { border-color: var(--p2); }
+  .c1 { color: var(--p1); } .c2 { color: var(--p2); } .cg { color: var(--gold); }
+  .status { text-align: center; font-size: 1.1rem; font-weight: 700; min-height: 1.5em; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .status.end { color: var(--gold); font-size: 1.3rem; }
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+
+  .score .nm { font-style: normal; }
+  .disc { display: inline-block; width: 13px; height: 13px; border-radius: 50%; vertical-align: -2px; margin-right: 4px; }
+  .disc.p1 { background: var(--chk1); border: 1px solid var(--chk1-edge); }
+  .disc.p2 { background: var(--chk2); border: 1px solid var(--chk2-edge); }
+  .bg {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr) 0.75fr repeat(6, 1fr);
+    grid-template-rows: 1fr 46px 1fr;
+    width: min(100%, 520px);
+    aspect-ratio: 13 / 12;
+    margin: 0 auto 8px;
+    padding: 6px;
+    background: var(--wood);
+    border: 5px solid var(--wood-edge);
+    border-radius: 12px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .pt {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2px 0;
+    min-width: 0;
+    min-height: 0;
+    cursor: default;
+  }
+  .pt::before {
+    content: "";
+    position: absolute;
+    inset: 0 6%;
+    background: var(--tri-a);
+    clip-path: polygon(0 0, 100% 0, 50% 92%);
+  }
+  .pt.alt::before { background: var(--tri-b); }
+  .pt.bottom { flex-direction: column-reverse; }
+  .pt.bottom::before { clip-path: polygon(50% 8%, 0 100%, 100% 100%); }
+  .pt.src { cursor: pointer; }
+  .pt.src::before { filter: brightness(1.18); }
+  .pt.sel::after, .pt.dst::after {
+    content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none;
+  }
+  .pt.sel::after { box-shadow: inset 0 0 0 3px var(--gold); }
+  .pt.dst { cursor: pointer; }
+  .pt.dst::after { background: color-mix(in srgb, var(--ok) 35%, transparent); box-shadow: inset 0 0 0 2px var(--ok); }
+  .bar { grid-column: 7; background: var(--wood-edge); display: flex; flex-direction: column; align-items: center; padding: 2px 0; border-radius: 4px; min-width: 0; }
+  .bar.bottom { flex-direction: column-reverse; }
+  .bar.src { cursor: pointer; box-shadow: inset 0 0 0 2px var(--ok); }
+  .bar.sel { box-shadow: inset 0 0 0 3px var(--gold); }
+  .chk {
+    position: relative;
+    z-index: 1;
+    width: 88%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    flex: none;
+    margin: -1px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 800;
+  }
+  .chk.p1 { background: radial-gradient(circle at 35% 30%, #ffffff, var(--chk1) 70%); border: 1px solid var(--chk1-edge); color: #1f1d1a; }
+  .chk.p2 { background: radial-gradient(circle at 35% 30%, #6a5240, var(--chk2) 70%); border: 1px solid var(--chk2-edge); color: #ffffff; }
+  .mid { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .die {
+    width: 38px; height: 38px; padding: 5px; border-radius: 8px; background: #fdfbf6;
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 2px;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  }
+  .die i { border-radius: 50%; }
+  .die i.on { background: #1f1d1a; }
+  .die.used { opacity: 0.35; }
+  .die.p2 { background: #3a2c22; }
+  .die.p2 i.on { background: #fdfbf6; }
+  .mid button { padding: 8px 16px; font-size: 0.95rem; }
+  .tray { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
+  .tray > div { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 6px 12px; font-weight: 700; }
+  #off-btn.dst { background: var(--ok); color: #ffffff; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Gamão 🎲</h1>
+
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>contra o computador</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>no mesmo aparelho</small></button>
+      </div>
+
+      <div id="level-group">
+        <p class="group-label">Nível do computador</p>
+        <div class="seg" id="level">
+          <button data-level="0" aria-pressed="false">Fácil</button>
+          <button data-level="1" aria-pressed="true">Médio</button>
+        </div>
+      </div>
+      <div class="field f1">
+        <label for="name1" id="label1">Seu nome</label>
+        <input id="name1" maxlength="20" placeholder="Você" autocomplete="off">
+      </div>
+      <div class="field f2" id="field2" hidden>
+        <label for="name2">Jogador 2</label>
+        <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+      </div>
+
+      <p class="rules">
+        Leve suas 15 peças até a sua casa e tire todas do tabuleiro primeiro. As claras andam de 24 até 1;
+        as escuras, de 1 até 24. Peça sozinha numa casa pode ser comida e volta pela barra.
+        Dados iguais valem 4 movimentos. Vitória simples vale 1 ponto, gammon 2 e backgammon 3.
+      </p>
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game">
+    <div class="score">
+      <div id="box1"><span class="c1" id="s1">0</span><small><i class="disc p1"></i><em class="nm" id="n1"></em></small></div>
+      <div id="box2"><span class="c2" id="s2">0</span><small><i class="disc p2"></i><em class="nm" id="n2"></em></small></div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="bg" id="bg"></div>
+    <div class="tray">
+      <div>Fora: <i class="disc p1"></i><span id="off1">0</span> · <i class="disc p2"></i><span id="off2">0</span></div>
+      <button id="off-btn" class="secondary" hidden>Tirar peça ⤓</button>
+    </div>
+    <div class="controls">
+      <button id="undo" class="secondary" hidden>↩ Desfazer</button>
+      <button id="confirm" hidden>Confirmar jogada</button>
+      <button id="again" hidden>Nova partida</button>
+      <button id="quit" class="secondary">Abandonar</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+  }
+  function setStatus(text, end = false) {
+    const s = $('status'); if (!s) return;
+    s.textContent = text; s.classList.toggle('end', end);
+  }
+  // Nomes dos dois jogadores a partir dos campos name1/name2
+  function readNames(duo, def1 = 'Você', def2 = 'Computador') {
+    let a = ($('name1') && $('name1').value.trim()) || (duo ? 'Jogador 1' : def1);
+    let b = duo ? (($('name2') && $('name2').value.trim()) || 'Jogador 2') : def2;
+    if (a === b) { a += ' (1)'; b += ' (2)'; }
+    return { 1: a, 2: b };
+  }
+  // Confirmação de "Abandonar" dentro da página (toque duas vezes)
+  function armQuit(btn, onQuit) {
+    let armed = false, t;
+    const reset = () => { armed = false; clearTimeout(t); btn.textContent = btn.dataset.label || 'Abandonar'; };
+    btn.addEventListener('click', () => {
+      if (btn.dataset.free === '1' || armed) { reset(); onQuit(); return; }
+      armed = true; btn.textContent = 'Toque de novo pra abandonar';
+      t = setTimeout(reset, 3000);
+    });
+    return reset;
+  }
+  // Recorde guardado só neste navegador
+  function readBest(key) { try { const v = localStorage.getItem(key); return v === null ? null : JSON.parse(v); } catch { return null; } }
+  function saveBest(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+
+
+  // Casas 1..24. Valor positivo = peças do jogador 1 (claras), negativo = jogador 2 (escuras).
+  // Jogador 1 anda de 24 pra 1 e tira pela casa 0; jogador 2 anda de 1 pra 24 e tira pela 25.
+  const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  let vsCpu = true, lvl = 1, names, score = { 1: 0, 2: 0 };
+  let st, turn, dice, remaining, steps, turnStart, sel, phase, over, resetQuit;
+  // phase: 'roll' | 'move' | 'busy'
+
+  segmented($('mode'), b => {
+    vsCpu = b.dataset.mode === 'solo';
+    $('level-group').hidden = !vsCpu;
+    $('field2').hidden = vsCpu;
+    $('label1').textContent = vsCpu ? 'Seu nome (claras)' : 'Jogador 1 (claras)';
+  });
+  segmented($('level'), b => { lvl = Number(b.dataset.level); });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') (id === 'name1' && !vsCpu) ? $('name2').focus() : $('start').click();
+  }));
+
+  /* ---------- Regras ---------- */
+  const sgn = p => p === 1 ? 1 : -1;
+  const clone = s => ({ pts: s.pts.slice(), bar: { ...s.bar }, off: { ...s.off } });
+  function initial() {
+    const pts = Array(26).fill(0);
+    pts[24] = 2; pts[13] = 5; pts[8] = 3; pts[6] = 5;
+    pts[1] = -2; pts[12] = -5; pts[17] = -3; pts[19] = -5;
+    return { pts, bar: { 1: 0, 2: 0 }, off: { 1: 0, 2: 0 } };
+  }
+  const own = (s, p, i) => s.pts[i] * sgn(p) > 0;
+  const canLand = (s, p, i) => s.pts[i] * sgn(p) >= -1;
+  function allHome(s, p) {
+    if (s.bar[p]) return false;
+    for (let i = 1; i <= 24; i++) if (own(s, p, i) && (p === 1 ? i > 6 : i < 19)) return false;
+    return true;
+  }
+  // Movimentos de uma peça com um dado
+  function singles(s, p, die) {
+    const out = [];
+    if (s.bar[p]) {
+      const to = p === 1 ? 25 - die : die;
+      if (canLand(s, p, to)) out.push({ from: 'bar', to, die });
+      return out;
+    }
+    const home = allHome(s, p);
+    for (let i = 1; i <= 24; i++) {
+      if (!own(s, p, i)) continue;
+      const to = p === 1 ? i - die : i + die;
+      if (to >= 1 && to <= 24) { if (canLand(s, p, to)) out.push({ from: i, to, die }); continue; }
+      if (!home) continue;
+      // tirar: dado exato, ou maior que a peça mais distante
+      const exact = p === 1 ? i - die === 0 : i + die === 25;
+      let farthest = true;
+      if (p === 1) { for (let k = i + 1; k <= 6; k++) if (own(s, p, k)) farthest = false; }
+      else { for (let k = 19; k < i; k++) if (own(s, p, k)) farthest = false; }
+      if (exact || farthest) out.push({ from: i, to: 'off', die });
+    }
+    return out;
+  }
+  function apply(s, p, m) {
+    const n = clone(s), g = sgn(p);
+    if (m.from === 'bar') n.bar[p]--; else n.pts[m.from] -= g;
+    if (m.to === 'off') n.off[p]++;
+    else {
+      if (n.pts[m.to] === -g) { n.pts[m.to] = 0; n.bar[3 - p]++; m.hit = true; }
+      n.pts[m.to] += g;
+    }
+    return n;
+  }
+  const keyOf = s => s.pts.join(',') + '|' + s.bar[1] + s.bar[2] + '|' + s.off[1] + s.off[2];
+
+  // Todas as sequências possíveis com os dados restantes (sem repetir posição final)
+  function sequences(s, p, ds) {
+    const results = new Map();
+    let maxLen = 0;
+    const visited = new Set();
+    (function go(state, rest, seq) {
+      const vk = keyOf(state) + '/' + rest.join('');
+      if (visited.has(vk)) return; // mesma posição com os mesmos dados: já explorado
+      visited.add(vk);
+      let moved = false;
+      for (const d of [...new Set(rest)]) {
+        for (const m of singles(state, p, d)) {
+          moved = true;
+          const r = rest.slice(); r.splice(r.indexOf(d), 1);
+          go(apply(state, p, m), r, [...seq, m]);
+        }
+      }
+      if (!moved) {
+        maxLen = Math.max(maxLen, seq.length);
+        const k = keyOf(state) + '#' + seq.length;
+        if (!results.has(k)) results.set(k, { seq, state });
+      }
+    })(s, ds, []);
+    let list = [...results.values()].filter(r => r.seq.length === maxLen);
+    // Se só cabe um dado (e eram dois diferentes), tem que usar o maior possível
+    if (maxLen === 1 && ds.length === 2 && ds[0] !== ds[1]) {
+      const big = Math.max(...ds);
+      if (list.some(r => r.seq[0].die === big)) list = list.filter(r => r.seq[0].die === big);
+    }
+    return { list, maxLen };
+  }
+  function allowedSteps() {
+    const { list, maxLen } = sequences(st, turn, remaining);
+    if (!maxLen) return [];
+    const seen = new Set();
+    return list.map(r => r.seq[0]).filter(m => { const k = `${m.from}>${m.to}>${m.die}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+
+  /* ---------- Computador ---------- */
+  function pip(s, p) {
+    let n = s.bar[p] * 25;
+    for (let i = 1; i <= 24; i++) if (own(s, p, i)) n += Math.abs(s.pts[i]) * (p === 1 ? i : 25 - i);
+    return n;
+  }
+  function evaluate(s, p) {
+    const o = 3 - p, g = sgn(p);
+    let v = (pip(s, o) - pip(s, p));
+    v += s.off[p] * 3 + s.bar[o] * 12;
+    for (let i = 1; i <= 24; i++) {
+      const c = s.pts[i] * g;
+      const inHome = p === 1 ? i <= 6 : i >= 19;
+      if (c >= 2) v += inHome ? 7 : 4;
+      if (c === 1) {
+        // peça sozinha: quanto mais adversários perto atrás dela, pior
+        let threat = s.bar[o] ? 1 : 0;
+        for (let d = 1; d <= 12; d++) {
+          const from = p === 1 ? i - d : i + d;
+          if (from >= 1 && from <= 24 && s.pts[from] * g < 0) threat += d <= 6 ? 2 : 1;
+        }
+        v -= threat ? 6 + threat * 3 : 1;
+      }
+    }
+    // sequências de casas fechadas (bloqueio)
+    let run = 0;
+    for (let i = 1; i <= 24; i++) { if (s.pts[i] * g >= 2) { run++; if (run >= 3) v += 4; } else run = 0; }
+    return v;
+  }
+  function cpuPlan() {
+    const { list, maxLen } = sequences(st, turn, remaining);
+    if (!maxLen) return [];
+    const scored = list.map(r => ({ seq: r.seq, v: evaluate(r.state, turn) + Math.random() * (lvl === 0 ? 30 : 1) }));
+    scored.sort((a, b) => b.v - a.v);
+    return scored[0].seq;
+  }
+
+  /* ---------- Jogo ---------- */
+  $('start').addEventListener('click', () => {
+    names = readNames(!vsCpu);
+    $('n1').textContent = names[1];
+    $('n2').textContent = names[2];
+    score = { 1: 0, 2: 0 };
+    newGame();
+    show('screen-game');
+  });
+
+  function newGame() {
+    st = initial();
+    over = false; sel = null;
+    $('again').hidden = true;
+    $('quit').dataset.free = '0';
+    resetQuit();
+    updateScore();
+    // Rolagem inicial: cada um joga um dado, o maior começa usando os dois
+    let a, b;
+    do { a = 1 + Math.floor(Math.random() * 6); b = 1 + Math.floor(Math.random() * 6); } while (a === b);
+    turn = a > b ? 1 : 2;
+    dice = [a, b];
+    setStatus(`${names[1]} tirou ${a}, ${names[2]} tirou ${b}: ${names[turn]} começa com ${a} e ${b}.`);
+    beginMoves(true);
+  }
+
+  function updateScore() { $('s1').textContent = score[1]; $('s2').textContent = score[2]; }
+  const isCpu = () => vsCpu && turn === 2;
+
+  function startTurn() {
+    dice = null;
+    sel = null;
+    phase = 'roll';
+    render();
+    if (isCpu()) { setStatus('Computador vai rolar os dados...'); return setTimeout(roll, 700); }
+    setStatus(vsCpu ? 'Sua vez: role os dados' : `Vez de ${names[turn]}: role os dados`);
+  }
+
+  function roll() {
+    if (over || phase !== 'roll') return;
+    const a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6);
+    dice = [a, b];
+    beginMoves(false);
+  }
+
+  function beginMoves(opening) {
+    remaining = dice[0] === dice[1] ? [dice[0], dice[0], dice[0], dice[0]] : dice.slice();
+    steps = [];
+    turnStart = clone(st);
+    phase = 'move';
+    const allowed = allowedSteps();
+    if (!opening) setStatus(`${isCpu() ? 'Computador' : (vsCpu ? 'Você' : names[turn])} tirou ${dice[0]} e ${dice[1]}${dice[0] === dice[1] ? ' (dupla: 4 movimentos)' : ''}.`);
+    if (!allowed.length) {
+      render();
+      setStatus(`${$('status').textContent} Sem jogada possível.`);
+      phase = 'busy';
+      return setTimeout(endTurn, 1400);
+    }
+    if (isCpu()) {
+      phase = 'busy';
+      render();
+      const plan = cpuPlan();
+      let k = 0;
+      (function next() {
+        if (over) return;
+        if (k < plan.length) { doStep(plan[k++], true); return setTimeout(next, 550); }
+        setTimeout(endTurn, 400);
+      })();
+      return;
+    }
+    render();
+  }
+
+  function doStep(m, cpu = false) {
+    const mm = { ...m };
+    st = apply(st, turn, mm);
+    remaining.splice(remaining.indexOf(m.die), 1);
+    steps.push(mm);
+    sel = null;
+    if (st.off[turn] === 15) { render(); return finish(turn); }
+    if (cpu) return render();
+    const allowed = remaining.length ? allowedSteps() : [];
+    if (!allowed.length) {
+      // terminou os dados (ou não dá pra usar o resto): confirma
+      phase = 'confirm';
+      setStatus(remaining.length ? 'Os outros dados não podem ser usados. Confirme a jogada.' : 'Confirme a jogada ou desfaça.');
+    }
+    render();
+  }
+
+  function endTurn() {
+    if (over) return;
+    turn = 3 - turn;
+    startTurn();
+  }
+
+  function finish(p) {
+    over = true;
+    const o = 3 - p;
+    let pts = 1, kind = 'Vitória simples';
+    if (st.off[o] === 0) {
+      pts = 2; kind = 'Gammon';
+      let inHome = st.bar[o] > 0;
+      for (let i = 1; i <= 24; i++) if (own(st, o, i) && (p === 1 ? i <= 6 : i >= 19)) inHome = true;
+      if (inHome) { pts = 3; kind = 'Backgammon'; }
+    }
+    score[p] += pts;
+    updateScore();
+    phase = 'over';
+    render();
+    const who = vsCpu ? (p === 1 ? 'Você venceu' : 'O computador venceu') : `${names[p]} venceu`;
+    setStatus(`${who}! ${kind}: +${pts} ${pts === 1 ? 'ponto' : 'pontos'} 🏆`, true);
+    $('again').hidden = false;
+    $('quit').dataset.free = '1';
+    $('quit').textContent = 'Trocar modo';
+  }
+
+  /* ---------- Tela ---------- */
+  const bg = $('bg');
+  const ptEl = {};
+  const TOP = [13, 14, 15, 16, 17, 18, 'barTop', 19, 20, 21, 22, 23, 24];
+  const BOTTOM = [12, 11, 10, 9, 8, 7, 'barBottom', 6, 5, 4, 3, 2, 1];
+  TOP.forEach((p, c) => add(p, 1, c + 1, false));
+  const mid = document.createElement('div');
+  mid.className = 'mid';
+  mid.style.gridRow = 2;
+  bg.appendChild(mid);
+  BOTTOM.forEach((p, c) => add(p, 3, c + 1, true));
+  function add(p, row, col, bottom) {
+    const el = document.createElement('div');
+    el.style.gridRow = row;
+    el.style.gridColumn = col;
+    if (typeof p === 'string') {
+      el.className = 'bar' + (bottom ? ' bottom' : '');
+      el.addEventListener('click', () => clickPoint('bar'));
+    } else {
+      el.className = 'pt' + (bottom ? ' bottom' : '') + (p % 2 ? '' : ' alt');
+      el.addEventListener('click', () => clickPoint(p));
+    }
+    bg.appendChild(el);
+    ptEl[p] = el;
+  }
+
+  function checkers(el, n, cls) {
+    const show = Math.min(n, 5);
+    for (let k = 0; k < show; k++) {
+      const c = document.createElement('span');
+      c.className = `chk ${cls}`;
+      if (k === show - 1 && n > 5) c.textContent = n;
+      el.appendChild(c);
+    }
+  }
+  function dieEl(v, used, p) {
+    const d = document.createElement('span');
+    d.className = 'die' + (used ? ' used' : '') + (p === 2 ? ' p2' : '');
+    for (let i = 0; i < 9; i++) { const x = document.createElement('i'); if (PIPS[v].includes(i)) x.className = 'on'; d.appendChild(x); }
+    return d;
+  }
+
+  function render() {
+    const human = phase === 'move' && !isCpu() && !over;
+    const allowed = human ? allowedSteps() : [];
+    const sources = new Set(allowed.map(m => m.from));
+    const dests = new Set(sel !== null ? allowed.filter(m => m.from === sel).map(m => m.to) : []);
+    for (let i = 1; i <= 24; i++) {
+      const el = ptEl[i];
+      el.innerHTML = '';
+      el.classList.remove('src', 'sel', 'dst');
+      const v = st.pts[i];
+      if (v) checkers(el, Math.abs(v), v > 0 ? 'p1' : 'p2');
+      if (sources.has(i)) el.classList.add('src');
+      if (sel === i) el.classList.add('sel');
+      if (dests.has(i)) el.classList.add('dst');
+      el.setAttribute('aria-label', `Casa ${i}: ${v ? `${Math.abs(v)} ${v > 0 ? 'claras' : 'escuras'}` : 'vazia'}`);
+    }
+    // barra: claras em cima (entram pela casa 19-24), escuras embaixo
+    for (const [key, p] of [['barTop', 1], ['barBottom', 2]]) {
+      const el = ptEl[key];
+      el.innerHTML = '';
+      el.classList.remove('src', 'sel');
+      checkers(el, st.bar[p], p === 1 ? 'p1' : 'p2');
+      if (turn === p && sources.has('bar')) el.classList.add('src');
+      if (turn === p && sel === 'bar') el.classList.add('sel');
+    }
+    // dados e botões do meio
+    mid.innerHTML = '';
+    if (phase === 'roll' && !isCpu() && !over) {
+      const b = document.createElement('button');
+      b.textContent = '🎲 Rolar dados';
+      b.addEventListener('click', roll);
+      mid.appendChild(b);
+    } else if (dice) {
+      const usedCount = { ...{} };
+      const all = dice[0] === dice[1] ? [dice[0], dice[0], dice[0], dice[0]] : dice.slice();
+      const rem = remaining ? remaining.slice() : [];
+      all.forEach(v => {
+        const i = rem.indexOf(v);
+        const used = i < 0;
+        if (!used) rem.splice(i, 1);
+        mid.appendChild(dieEl(v, used, turn));
+      });
+    }
+    const offOk = dests.has('off');
+    $('off-btn').hidden = !offOk;
+    $('off-btn').classList.toggle('dst', offOk);
+    $('off1').textContent = st.off[1];
+    $('off2').textContent = st.off[2];
+    $('undo').hidden = !(steps && steps.length && !isCpu() && (phase === 'move' || phase === 'confirm') && !over);
+    $('confirm').hidden = phase !== 'confirm' || over;
+    $('box1').className = !over && turn === 1 ? 'turn1' : '';
+    $('box2').className = !over && turn === 2 ? 'turn2' : '';
+  }
+
+  function clickPoint(p) {
+    if (phase !== 'move' || isCpu() || over) return;
+    const allowed = allowedSteps();
+    if (sel !== null) {
+      const m = allowed.filter(x => x.from === sel && x.to === p);
+      if (m.length) return doStep(m.sort((a, b) => a.die - b.die)[0]); // usa o menor dado que chega lá
+    }
+    if (allowed.some(x => x.from === p)) {
+      sel = sel === p ? null : p;
+      // se só tem um destino, já move
+      const opts = allowed.filter(x => x.from === p);
+      const targets = new Set(opts.map(x => x.to));
+      if (sel !== null && targets.size === 1 && opts.length === 1) return doStep(opts[0]);
+      return render();
+    }
+    sel = null;
+    render();
+  }
+  $('off-btn').addEventListener('click', () => {
+    const m = allowedSteps().filter(x => x.from === sel && x.to === 'off');
+    if (m.length) doStep(m.sort((a, b) => a.die - b.die)[0]);
+  });
+  $('undo').addEventListener('click', () => {
+    st = clone(turnStart);
+    remaining = dice[0] === dice[1] ? [dice[0], dice[0], dice[0], dice[0]] : dice.slice();
+    steps = []; sel = null; phase = 'move';
+    setStatus('Jogada desfeita. Mova de novo.');
+    render();
+  });
+  $('confirm').addEventListener('click', () => { phase = 'busy'; endTurn(); });
+  $('again').addEventListener('click', newGame);
+  resetQuit = armQuit($('quit'), () => { over = true; show('screen-setup'); });
+</script>
+<script>
+  // Botão de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.dispatchEvent(new CustomEvent('tema'));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    apply(read());
+  })();
+</script>
+</body>
+</html>
