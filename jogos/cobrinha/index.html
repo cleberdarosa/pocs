@@ -222,6 +222,57 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  .dpad {
+    --u: 50px;
+    display: grid;
+    grid-template-columns: repeat(3, var(--u));
+    grid-template-rows: repeat(3, var(--u));
+    filter: drop-shadow(0 4px 0 var(--pad-key-edge));
+  }
+  .dpad button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: var(--pad-key);
+    color: var(--pad-arrow);
+    touch-action: none;
+    transition: transform 0.06s, background 0.06s, color 0.06s;
+  }
+  .dpad button::before { content: ""; width: 0; height: 0; border: 9px solid transparent; }
+  .dpad .up { grid-area: 1 / 2; border-radius: 9px 9px 0 0; }
+  .dpad .down { grid-area: 3 / 2; border-radius: 0 0 9px 9px; }
+  .dpad .left { grid-area: 2 / 1; border-radius: 9px 0 0 9px; }
+  .dpad .right { grid-area: 2 / 3; border-radius: 0 9px 9px 0; }
+  .dpad .up::before { border-bottom: 13px solid currentColor; border-top-width: 0; margin-top: -6px; }
+  .dpad .down::before { border-top: 13px solid currentColor; border-bottom-width: 0; margin-bottom: -6px; }
+  .dpad .left::before { border-right: 13px solid currentColor; border-left-width: 0; margin-left: -6px; }
+  .dpad .right::before { border-left: 13px solid currentColor; border-right-width: 0; margin-right: -6px; }
+  .dpad .hub {
+    grid-area: 2 / 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--pad-key);
+  }
+  .dpad .hub::after {
+    content: "";
+    width: 42%;
+    height: 42%;
+    border-radius: 50%;
+    background: color-mix(in srgb, #000000 22%, var(--pad-key));
+    box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+  }
+  .dpad button.pressed { background: color-mix(in srgb, #000000 25%, var(--pad-key)); color: var(--snake); }
+  .dpad .up.pressed { transform: translateY(3px); }
+  .dpad .down.pressed { transform: translateY(-1px) scaleY(0.97); }
+  .dpad .left.pressed { transform: translateX(3px); }
+  .dpad .right.pressed { transform: translateX(-3px); }
+  .dpad button:focus-visible { outline-offset: -3px; }
+
   .stick {
     --size: 150px;
     --knob: 66px;
@@ -294,7 +345,7 @@
   }
   .action button:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, #000000 38%, var(--pad-action)); }
   .action small { color: var(--muted); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
-  @media (prefers-reduced-motion: reduce) { .knob, .action button { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .knob, .dpad button, .action button { transition: none; } }
   .keys-hint { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0 0 14px; }
 
   /* Passe o aparelho / resultado */
@@ -329,6 +380,12 @@
       <div class="seg" id="walls">
         <button data-walls="1" aria-pressed="true">🧱 Batem<small>encostou, perdeu</small></button>
         <button data-walls="0" aria-pressed="false">🌀 Atravessam<small>sai do outro lado</small></button>
+      </div>
+
+      <p class="group-label">Controle</p>
+      <div class="seg" id="pad-type">
+        <button data-pad="stick" aria-pressed="true">🕹️ Analógico<small>arrastar a bolinha</small></button>
+        <button data-pad="dpad" aria-pressed="false">✚ Direcional<small>setas de videogame</small></button>
       </div>
 
       <div id="duo-fields" hidden>
@@ -383,6 +440,13 @@
         <span class="mark right"></span>
         <span class="knob" id="knob"></span>
       </div>
+      <div class="dpad" id="dpad" hidden role="group" aria-label="Direcional">
+        <button class="up" data-dir="up" aria-label="Cima"></button>
+        <button class="left" data-dir="left" aria-label="Esquerda"></button>
+        <span class="hub"></span>
+        <button class="right" data-dir="right" aria-label="Direita"></button>
+        <button class="down" data-dir="down" aria-label="Baixo"></button>
+      </div>
       <div class="action">
         <button id="pause" aria-label="Pausar">❚❚</button>
         <small id="pause-label">Pausar</small>
@@ -391,6 +455,7 @@
     <p class="keys-hint">Teclado: setas ou WASD · Espaço pausa</p>
 
     <div class="controls">
+      <button id="swap-pad" class="secondary"></button>
       <button id="to-setup" class="secondary">Trocar modo</button>
     </div>
   </section>
@@ -434,6 +499,19 @@
   segmented($('mode'), b => { duo = b.dataset.mode === 'duo'; $('duo-fields').hidden = !duo; });
   segmented($('speed'), b => { baseMs = Number(b.dataset.ms); });
   segmented($('walls'), b => { walls = b.dataset.walls === '1'; });
+
+  // Tipo de controle: analógico (arrastar) ou direcional (setas). Fica lembrado neste navegador.
+  let padType = 'stick';
+  try { if (localStorage.getItem('cobrinha-controle') === 'dpad') padType = 'dpad'; } catch {}
+  function setPad(type) {
+    padType = type;
+    try { localStorage.setItem('cobrinha-controle', type); } catch {}
+    $('stick').hidden = type !== 'stick';
+    $('dpad').hidden = type !== 'dpad';
+    $('pad-type').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pad === type)));
+    $('swap-pad').textContent = type === 'stick' ? '✚ Usar direcional' : '🕹️ Usar analógico';
+  }
+  segmented($('pad-type'), b => setPad(b.dataset.pad));
 
   function show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
@@ -642,6 +720,16 @@
       else if (state === 'paused' || state === 'ready') run();
     }
   });
+  // Direcional: afunda enquanto o dedo está em cima, e acende quando usa o teclado
+  document.querySelectorAll('.dpad button').forEach(b => {
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      b.classList.add('pressed');
+      try { navigator.vibrate && navigator.vibrate(8); } catch {}
+      turn(b.dataset.dir);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => b.classList.remove('pressed')));
+  });
   // Analógico: arraste a bolinha; a direção é o lado pra onde ela foi puxada
   const stick = $('stick'), knob = $('knob');
   const DEADZONE = 16; // px antes de virar
@@ -688,8 +776,14 @@
     markOn(null);
   }
 
-  // Teclado: a bolinha dá um toque pro lado e volta
+  // Teclado: mostra o toque no controle que estiver na tela
   function flash(d) {
+    if (padType === 'dpad') {
+      const b = document.querySelector(`.dpad [data-dir="${d}"]`);
+      b.classList.add('pressed');
+      setTimeout(() => b.classList.remove('pressed'), 120);
+      return;
+    }
     if (dragging) return;
     const off = 30, [x, y] = DIRS[d];
     knobTo(x * off, y * off);
@@ -697,6 +791,9 @@
     clearTimeout(flash.t);
     flash.t = setTimeout(() => { knobTo(0, 0); markOn(null); }, 130);
   }
+
+  $('swap-pad').addEventListener('click', () => setPad(padType === 'stick' ? 'dpad' : 'stick'));
+  setPad(padType);
 
   // Deslizar o dedo no campo
   let touchStart = null;
