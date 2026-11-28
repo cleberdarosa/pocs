@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Resta 1</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
 <style>
   :root {
     --bg: #f4f1ea;
@@ -57,6 +61,41 @@
     --border: #34313b;
     color-scheme: dark;
   }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --wood: #c89b6a;
+    --wood-edge: #9a6b45;
+    --hole: #8a5e3b;
+    --peg: #2f6fdb;
+    --peg-hi: #8fb4f5;
+    --border: #e2ddd2;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --wood: #8f6a46;
+    --wood-edge: #6e4a2f;
+    --hole: #4a3220;
+    --peg: #6b9cff;
+    --peg-hi: #c3d6ff;
+    --border: #34313b;
+    color-scheme: dark;
+  }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body {
@@ -72,6 +111,17 @@
   main { width: 100%; max-width: 520px; }
   .back-link { display: inline-block; color: var(--muted); text-decoration: none; font-weight: 600; margin-bottom: 8px; }
   .back-link:hover { color: var(--text); }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .topbar a { margin-bottom: 0 !important; }
+  .tema-btn {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
   h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
 
   .screen { display: none; }
@@ -243,7 +293,10 @@
 </head>
 <body>
 <main>
-  <a class="back-link" href="../index.html">← Jogos</a>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
   <h1>Resta 1 🔵</h1>
 
   <!-- Configuração -->
@@ -537,6 +590,27 @@
   $('again').addEventListener('click', () => { results[1] = results[2] = null; handoff(1); });
   $('change').addEventListener('click', () => show('screen-setup'));
   $('to-setup').addEventListener('click', () => show('screen-setup'));
+</script>
+<script>
+  // Botão/opção de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.querySelectorAll('#tema-opcoes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tema === t)));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    document.querySelectorAll('#tema-opcoes button').forEach(b => b.addEventListener('click', () => apply(b.dataset.tema)));
+    apply(read());
+  })();
 </script>
 </body>
 </html>
