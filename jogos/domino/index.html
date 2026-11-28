@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dominó</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --felt: #2f7a52;
+    --felt-edge: #245f40;
+    --tile: #fbf8f1;
+    --tile-edge: #c9bfae;
+    --pip: #1f1d1a;
+    --back: #7a3e2a;
+    --border: #e2ddd2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --ok: #5fd08e;
+      --felt: #1f5137;
+      --felt-edge: #163b28;
+      --tile: #ece6da;
+      --tile-edge: #a39a89;
+      --pip: #1f1d1a;
+      --back: #8f4a33;
+      --border: #34313b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --felt: #1f5137;
+    --felt-edge: #163b28;
+    --tile: #ece6da;
+    --tile-edge: #a39a89;
+    --pip: #1f1d1a;
+    --back: #8f4a33;
+    --border: #34313b;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --felt: #2f7a52;
+    --felt-edge: #245f40;
+    --tile: #fbf8f1;
+    --tile-edge: #c9bfae;
+    --pip: #1f1d1a;
+    --back: #7a3e2a;
+    --border: #e2ddd2;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --felt: #1f5137;
+    --felt-edge: #163b28;
+    --tile: #ece6da;
+    --tile-edge: #a39a89;
+    --pip: #1f1d1a;
+    --back: #8f4a33;
+    --border: #34313b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 600px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .back-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+  .back-link:hover { color: var(--text); }
+  .tema-btn {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+
+  .h1-tile { display: inline-flex; vertical-align: middle; --s: 22px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 16px;
+  }
+
+  button {
+    font: inherit;
+    font-weight: 700;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 22px;
+    cursor: pointer;
+    background: var(--text);
+    color: var(--bg);
+  }
+  button.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+  /* Configuração */
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .seg button {
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    border: 2px solid var(--border);
+    padding: 10px;
+  }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%;
+    font: inherit;
+    font-size: 1.05rem;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 2px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+  }
+  .field input:disabled { opacity: 0.6; }
+  .field input:focus { outline: none; border-color: var(--text); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+
+  /* Placar */
+  .score { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .score div {
+    flex: 1;
+    max-width: 220px;
+    min-width: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t0 { color: var(--p1); }
+  .t1 { color: var(--p2); }
+
+  /* Outros jogadores */
+  .others { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 10px; }
+  .opp {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    border: 2px solid var(--border);
+    background: var(--card);
+    min-width: 0;
+    max-width: 100%;
+  }
+  .opp.turn { border-color: var(--text); }
+  .opp .who { font-size: 0.8rem; font-weight: 700; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .opp .who.team0 { color: var(--p1); }
+  .opp .who.team1 { color: var(--p2); }
+  .backs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 200px; }
+  .backs i { width: 9px; height: 16px; border-radius: 2px; background: var(--back); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+  .opp .tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 260px; --s: 13px; }
+
+  .status { text-align: center; font-size: 1.05rem; font-weight: 700; min-height: 1.5em; margin: 0 0 4px; overflow-wrap: anywhere; }
+  .status.end { color: var(--gold); font-size: 1.2rem; }
+  .log { text-align: center; color: var(--muted); min-height: 1.4em; margin: 0 0 10px; overflow-wrap: anywhere; }
+
+  /* Mesa */
+  .table {
+    background: radial-gradient(circle at 50% 40%, color-mix(in srgb, #ffffff 8%, var(--felt)), var(--felt));
+    border: 4px solid var(--felt-edge);
+    border-radius: 18px;
+    min-height: 170px;
+    padding: 14px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: center;
+    justify-content: center;
+    gap: 3px;
+    margin-bottom: 8px;
+    --s: 20px;
+  }
+  .table .empty { color: rgba(255, 255, 255, 0.75); font-weight: 600; text-align: center; padding: 0 12px; }
+  .table .end-mark { box-shadow: 0 0 0 2px var(--gold); }
+  .slot {
+    align-self: stretch;
+    min-width: 44px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--gold) 85%, transparent);
+    color: #1f1d1a;
+    font-size: 0.85rem;
+    animation: glow 1s ease-in-out infinite;
+  }
+  @keyframes glow { 50% { opacity: 0.65; } }
+  .pile { text-align: center; color: var(--muted); font-size: 0.9rem; margin: 0 0 10px; }
+
+  /* Pedras */
+  .tile {
+    display: inline-flex;
+    flex: none;
+    background: var(--tile);
+    border: 1.5px solid var(--tile-edge);
+    border-radius: 6px;
+    box-shadow: 0 2px 0 var(--tile-edge);
+  }
+  .tile.v { flex-direction: column; }
+  .tile.h { flex-direction: row; }
+  .half {
+    width: var(--s);
+    height: var(--s);
+    padding: 14%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 6%;
+  }
+  .tile.v .half + .half { border-top: 1.5px solid var(--tile-edge); }
+  .tile.h .half + .half { border-left: 1.5px solid var(--tile-edge); }
+  .half i { border-radius: 50%; }
+  .half i.on { background: var(--pip); }
+  .tile.new { animation: drop 0.35s ease-out; }
+  @keyframes drop { from { transform: scale(1.35); opacity: 0.3; } }
+  @media (prefers-reduced-motion: reduce) { .tile.new, .slot, .hand button.can { animation: none; } }
+
+  /* Mão */
+  .hand-title { text-align: center; font-weight: 700; margin: 4px 0 8px; overflow-wrap: anywhere; }
+  .hand {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    --s: 30px;
+    min-height: 70px;
+  }
+  .hand button {
+    padding: 0;
+    background: transparent;
+    border-radius: 8px;
+    transition: transform 0.15s;
+  }
+  .hand button:disabled { opacity: 0.45; }
+  .hand.idle button:disabled { opacity: 1; }
+  .hand button.can { cursor: pointer; }
+  .hand button.can .tile { box-shadow: 0 2px 0 var(--tile-edge), 0 0 0 2px var(--ok); }
+  .hand button.sel { transform: translateY(-10px); }
+  .hand button.sel .tile { box-shadow: 0 2px 0 var(--tile-edge), 0 0 0 3px var(--gold); }
+  .hand .hidden-hand { color: var(--muted); align-self: center; }
+
+  /* Passe o aparelho / fim */
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Dominó <span class="h1-tile" id="h1-tile"></span></h1>
+
+  <!-- Configuração -->
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>contra o computador</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>1 contra 1, passando o aparelho</small></button>
+      </div>
+
+      <div id="table-group">
+        <p class="group-label">Mesa</p>
+        <div class="seg" id="table-type">
+          <button data-table="1x1" aria-pressed="true">1 contra 1<small>com monte pra comprar</small></button>
+          <button data-table="2x2" aria-pressed="false">Parceria 2×2<small>você e um 🤖 contra 2 🤖</small></button>
+        </div>
+      </div>
+
+      <p class="group-label">Partida até</p>
+      <div class="seg" id="target">
+        <button data-target="50" aria-pressed="true">50 pontos</button>
+        <button data-target="100" aria-pressed="false">100 pontos</button>
+      </div>
+
+      <div class="field f1">
+        <label for="name1">Seu nome</label>
+        <input id="name1" maxlength="20" placeholder="Você" autocomplete="off">
+      </div>
+      <div class="field f2" id="field2" hidden>
+        <label for="name2">Jogador 2</label>
+        <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+      </div>
+      <p class="rules">
+        Cada um recebe 7 pedras. Na primeira rodada começa quem tem a maior dupla (normalmente o 6-6).
+        Encaixe pedras com o mesmo número nas pontas. Sem jogada, compra do monte; sem monte, passa.
+        Quem bater ganha os pontos das pedras que sobraram com os adversários.
+        Se a mesa trancar, ganha quem tiver menos pontos na mão.
+      </p>
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <!-- Passe o aparelho -->
+  <section class="screen" id="screen-handoff">
+    <div class="panel center">
+      <div class="big">🙈</div>
+      <h2 id="handoff-title"></h2>
+      <p id="handoff-text"></p>
+      <button id="handoff-ok">Mostrar minhas pedras</button>
+    </div>
+  </section>
+
+  <!-- Jogo -->
+  <section class="screen" id="screen-game">
+    <div class="score">
+      <div><span class="t0" id="sc0">0</span><small id="tn0"></small></div>
+      <div><span class="t1" id="sc1">0</span><small id="tn1"></small></div>
+    </div>
+    <div class="others" id="others"></div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <p class="log" id="log" aria-live="polite"></p>
+    <div class="table" id="table"></div>
+    <p class="pile" id="pile"></p>
+    <p class="hand-title" id="hand-title"></p>
+    <div class="hand" id="hand"></div>
+    <div class="controls">
+      <button id="buy" hidden>Comprar do monte</button>
+      <button id="pass" hidden>Passar a vez</button>
+      <button id="next" hidden>Próxima rodada</button>
+      <button id="quit" class="secondary">Abandonar</button>
+    </div>
+  </section>
+
+  <!-- Fim -->
+  <section class="screen" id="screen-end">
+    <div class="panel center">
+      <div class="big" id="end-icon">🏆</div>
+      <h2 id="end-title"></h2>
+      <p id="end-detail"></p>
+      <div class="controls">
+        <button id="again">Jogar de novo</button>
+        <button id="change" class="secondary">Trocar modo</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  /* ---------- Configuração ---------- */
+  const cfg = { duo: false, table: '1x1', target: 50 };
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  segmented($('mode'), b => {
+    cfg.duo = b.dataset.mode === 'duo';
+    $('table-group').hidden = cfg.duo;
+    $('field2').hidden = !cfg.duo;
+    $('name1').parentElement.querySelector('label').textContent = cfg.duo ? 'Jogador 1' : 'Seu nome';
+    $('name1').placeholder = cfg.duo ? 'Jogador 1' : 'Você';
+  });
+  segmented($('table-type'), b => { cfg.table = b.dataset.table; });
+  segmented($('target'), b => { cfg.target = Number(b.dataset.target); });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    if (id === 'name1' && cfg.duo) $('name2').focus(); else $('start').click();
+  }));
+
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Pedras ---------- */
+  const ALL_TILES = [];
+  for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) ALL_TILES.push([a, b]);
+  const PIPS = { 0: [], 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const pips = t => t[0] + t[1];
+  const handSum = h => h.reduce((s, t) => s + pips(t), 0);
+  const label = t => `[${t[0]}|${t[1]}]`;
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  function half(v, orient) {
+    const h = document.createElement('span');
+    h.className = 'half';
+    // Na pedra deitada o desenho do 6 fica em duas linhas
+    const on = PIPS[v].map(i => orient === 'h' ? (i % 3) * 3 + Math.floor(i / 3) : i);
+    for (let i = 0; i < 9; i++) {
+      const p = document.createElement('i');
+      if (on.includes(i)) p.className = 'on';
+      h.appendChild(p);
+    }
+    return h;
+  }
+  function tileEl(a, b, orient) {
+    const t = document.createElement('span');
+    t.className = `tile ${orient}`;
+    t.setAttribute('aria-label', `Pedra ${a} e ${b}`);
+    t.append(half(a, orient), half(b, orient));
+    return t;
+  }
+
+  $('h1-tile').appendChild(tileEl(6, 6, 'h'));
+
+  /* ---------- Estado ---------- */
+  let P, teamNames, scores, boneyard, chain, turn, passes, forced, nextStarter, roundOver, shownTo, selected, timers = [], lastPlaced;
+
+  function later(fn, ms) { const t = setTimeout(fn, ms); timers.push(t); return t; }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+  $('start').addEventListener('click', () => {
+    const n1 = $('name1').value.trim();
+    if (cfg.duo) {
+      let a = n1 || 'Jogador 1', b = $('name2').value.trim() || 'Jogador 2';
+      if (a === b) { a += ' (1)'; b += ' (2)'; }
+      P = [{ name: a, cpu: false, team: 0 }, { name: b, cpu: false, team: 1 }];
+      teamNames = [a, b];
+    } else if (cfg.table === '1x1') {
+      const me = n1 || 'Você';
+      P = [{ name: me, cpu: false, team: 0 }, { name: 'Computador', cpu: true, team: 1 }];
+      teamNames = [me, 'Computador'];
+    } else {
+      const me = n1 || 'Você';
+      P = [
+        { name: me, cpu: false, team: 0 },
+        { name: 'Computador 1', cpu: true, team: 1 },
+        { name: 'Parceiro 🤖', cpu: true, team: 0 },
+        { name: 'Computador 2', cpu: true, team: 1 },
+      ];
+      teamNames = [`${me} + Parceiro`, 'Computadores'];
+    }
+    newMatch();
+  });
+
+  function newMatch() {
+    scores = [0, 0];
+    nextStarter = null;
+    $('tn0').textContent = teamNames[0];
+    $('tn1').textContent = teamNames[1];
+    resetQuit();
+    show('screen-game');
+    newRound(); // pode trocar pra tela de "passe o aparelho" no modo em dupla
+  }
+
+  function newRound() {
+    clearTimers();
+    const deck = shuffle(ALL_TILES.map(t => t.slice()));
+    P.forEach(p => { p.hand = deck.splice(0, 7); });
+    boneyard = deck; // 14 pedras no 1 contra 1, nenhuma na parceria
+    chain = [];
+    passes = 0;
+    roundOver = false;
+    selected = null;
+    lastPlaced = null;
+    shownTo = cfg.duo ? null : 0;
+    forced = null;
+    $('next').hidden = true;
+    $('log').textContent = '';
+
+    if (nextStarter === null) {
+      // Começa quem tem a maior dupla; se ninguém tiver, a pedra mais alta
+      let best = null;
+      P.forEach((p, s) => p.hand.forEach(t => {
+        const score = (t[0] === t[1] ? 100 : 0) + pips(t);
+        if (!best || score > best.score) best = { s, t, score };
+      }));
+      turn = best.s;
+      forced = best.t;
+      $('log').textContent = `${P[turn].name} começa com ${label(forced)}.`;
+    } else {
+      turn = nextStarter;
+      $('log').textContent = `${P[turn].name} começa a rodada.`;
+    }
+    startTurn();
+  }
+
+  const me = () => cfg.duo ? (shownTo ?? 0) : 0;
+  const ends = () => chain.length ? [chain[0].a, chain[chain.length - 1].b] : null;
+
+  // Pedras que encaixam: [{ i, sides: ['any'] | ['left'] | ['right'] | ['left','right'] }]
+  function options(seat) {
+    const hand = P[seat].hand;
+    if (!chain.length) {
+      return hand.map((t, i) => ({ i, t, sides: ['any'] }))
+        .filter(o => !forced || (o.t[0] === forced[0] && o.t[1] === forced[1]));
+    }
+    const [L, R] = ends();
+    const out = [];
+    hand.forEach((t, i) => {
+      const sides = [];
+      if (t[0] === L || t[1] === L) sides.push('left');
+      if ((t[0] === R || t[1] === R) && !(L === R && sides.length)) sides.push('right');
+      if (sides.length) out.push({ i, t, sides });
+    });
+    return out;
+  }
+
+  /* ---------- Turno ---------- */
+  function startTurn() {
+    if (roundOver) return;
+    $('buy').hidden = $('pass').hidden = true;
+    const p = P[turn];
+    if (!p.cpu && cfg.duo && shownTo !== turn) return handoff(turn);
+    render();
+    const opts = options(turn);
+    const you = !cfg.duo && !p.cpu;
+
+    if (!opts.length) {
+      if (boneyard.length) {
+        if (p.cpu) { setStatus(`${p.name} está comprando...`); later(() => { buy(turn); startTurn(); }, 450); }
+        else { setStatus(you ? 'Nenhuma pedra encaixa: compre do monte.' : `${p.name}, nenhuma pedra encaixa: compre do monte.`); $('buy').hidden = false; $('buy').focus({ preventScroll: true }); }
+      } else {
+        if (p.cpu) { setStatus(`${p.name} não tem jogada.`); later(() => pass(turn), 800); }
+        else { setStatus(you ? 'Nenhuma pedra encaixa e o monte acabou: passe a vez.' : `${p.name}, sem jogada: passe a vez.`); $('pass').hidden = false; $('pass').focus({ preventScroll: true }); }
+      }
+      return;
+    }
+    if (p.cpu) {
+      setStatus(`${p.name} está pensando...`);
+      later(() => { const c = cpuChoose(turn, opts); play(turn, c.i, c.side); }, 800);
+    } else {
+      setStatus(you ? 'Sua vez: toque numa pedra que encaixa' : `Vez de ${p.name}: toque numa pedra que encaixa`);
+    }
+  }
+
+  function cpuChoose(seat, opts) {
+    const hand = P[seat].hand;
+    let best = null, bestScore = -Infinity;
+    for (const o of opts) for (const side of o.sides) {
+      const t = o.t;
+      // Ponta que fica exposta depois da jogada
+      let exposed;
+      if (side === 'any') exposed = [t[0], t[1]];
+      else {
+        const [L, R] = ends();
+        const match = side === 'left' ? L : R;
+        exposed = [t[0] === match ? t[1] : t[0]];
+      }
+      const rest = hand.filter((_, k) => k !== o.i);
+      const follow = rest.filter(r => exposed.some(v => r[0] === v || r[1] === v)).length;
+      let s = pips(t) + (t[0] === t[1] ? 6 : 0) + follow * 2 + Math.random() * 2;
+      if (s > bestScore) { bestScore = s; best = { i: o.i, side }; }
+    }
+    return best;
+  }
+
+  function play(seat, i, side) {
+    const t = P[seat].hand.splice(i, 1)[0];
+    let piece;
+    if (!chain.length) {
+      piece = { a: t[0], b: t[1] };
+      chain.push(piece);
+    } else if (side === 'left') {
+      const L = chain[0].a;
+      piece = t[1] === L ? { a: t[0], b: t[1] } : { a: t[1], b: t[0] };
+      chain.unshift(piece);
+    } else {
+      const R = chain[chain.length - 1].b;
+      piece = t[0] === R ? { a: t[0], b: t[1] } : { a: t[1], b: t[0] };
+      chain.push(piece);
+    }
+    lastPlaced = piece;
+    forced = null;
+    passes = 0;
+    selected = null;
+    $('log').textContent = `${P[seat].name} jogou ${label(t)}.`;
+    if (!P[seat].hand.length) return endRound(seat);
+    turn = (turn + 1) % P.length;
+    startTurn();
+  }
+
+  function buy(seat) {
+    P[seat].hand.push(boneyard.pop());
+    $('log').textContent = `${P[seat].name} comprou uma pedra.`;
+  }
+
+  function pass(seat) {
+    passes++;
+    $('log').textContent = `${P[seat].name} passou.`;
+    if (passes >= P.length) return endRound(null);
+    turn = (turn + 1) % P.length;
+    startTurn();
+  }
+
+  function endRound(seat) {
+    roundOver = true;
+    selected = null;
+    $('buy').hidden = $('pass').hidden = true;
+    const teamSum = [0, 1].map(tm => P.filter(p => p.team === tm).reduce((s, p) => s + handSum(p.hand), 0));
+    let winTeam = null, pts = 0, msg;
+    if (seat !== null) {
+      winTeam = P[seat].team;
+      pts = teamSum[1 - winTeam];
+      nextStarter = seat;
+      msg = `${P[seat].name} bateu! +${pts} ${pts === 1 ? 'ponto' : 'pontos'} pra ${teamNames[winTeam]}.`;
+    } else if (teamSum[0] === teamSum[1]) {
+      msg = `Mesa trancada e empate em ${teamSum[0]} pontos na mão. Ninguém pontua.`;
+      nextStarter = null;
+    } else {
+      winTeam = teamSum[0] < teamSum[1] ? 0 : 1;
+      pts = teamSum[1 - winTeam];
+      // Começa a próxima quem do time vencedor tem menos pontos na mão
+      nextStarter = P.map((p, s) => s).filter(s => P[s].team === winTeam).sort((x, y) => handSum(P[x].hand) - handSum(P[y].hand))[0];
+      msg = `Mesa trancada! ${teamNames[winTeam]} tem menos pontos na mão: +${pts}.`;
+    }
+    if (winTeam !== null) scores[winTeam] += pts;
+    render(true);
+    setStatus(msg, true);
+    const done = scores.some(s => s >= cfg.target);
+    $('next').textContent = done ? 'Ver resultado' : 'Próxima rodada';
+    $('next').hidden = false;
+    $('next').focus({ preventScroll: true });
+  }
+
+  $('next').addEventListener('click', () => {
+    if (scores.some(s => s >= cfg.target)) return finishMatch();
+    newRound();
+  });
+
+  function finishMatch() {
+    const w = scores[0] > scores[1] ? 0 : 1;
+    const youWon = !cfg.duo && w === 0;
+    $('end-icon').textContent = cfg.duo || youWon ? '🏆' : '🤖';
+    $('end-title').textContent = cfg.duo ? `${teamNames[w]} venceu!` : (youWon ? (cfg.table === '2x2' ? 'Vocês venceram!' : 'Você venceu!') : `${teamNames[w]} ${cfg.table === '2x2' ? 'venceram' : 'venceu'}!`);
+    $('end-detail').textContent = `${teamNames[0]} ${scores[0]} × ${scores[1]} ${teamNames[1]}`;
+    show('screen-end');
+  }
+
+  /* ---------- Passe o aparelho ---------- */
+  function handoff(seat) {
+    $('handoff-title').textContent = `Passe pra ${P[seat].name}`;
+    $('handoff-text').textContent = `Só ${P[seat].name} pode ver as pedras agora. Não vale espiar 👀`;
+    show('screen-handoff');
+  }
+  $('handoff-ok').addEventListener('click', () => {
+    shownTo = turn;
+    show('screen-game');
+    startTurn();
+  });
+
+  /* ---------- Tela ---------- */
+  function setStatus(text, end = false) {
+    $('status').textContent = text;
+    $('status').classList.toggle('end', end);
+  }
+
+  function render(reveal = false) {
+    $('sc0').textContent = `${scores[0]}`;
+    $('sc1').textContent = `${scores[1]}`;
+    $('sc0').title = $('sc1').title = `Partida até ${cfg.target}`;
+
+    // Outros jogadores
+    const m = me();
+    const others = $('others');
+    others.innerHTML = '';
+    P.forEach((p, s) => {
+      if (s === m) return;
+      const box = document.createElement('div');
+      box.className = 'opp' + (s === turn && !roundOver ? ' turn' : '');
+      const who = document.createElement('span');
+      who.className = `who team${p.team}`;
+      who.textContent = `${p.name} · ${p.hand.length}`;
+      box.appendChild(who);
+      if (reveal) {
+        const tiles = document.createElement('div');
+        tiles.className = 'tiles';
+        p.hand.forEach(t => tiles.appendChild(tileEl(t[0], t[1], 'h')));
+        if (!p.hand.length) tiles.textContent = 'bateu!';
+        box.appendChild(tiles);
+      } else {
+        const backs = document.createElement('div');
+        backs.className = 'backs';
+        p.hand.forEach(() => backs.appendChild(document.createElement('i')));
+        box.appendChild(backs);
+      }
+      others.appendChild(box);
+    });
+
+    // Mesa
+    const table = $('table');
+    table.innerHTML = '';
+    const human = !P[turn].cpu && turn === m && !roundOver;
+    const sel = selected !== null ? options(turn).find(o => o.i === selected) : null;
+    if (sel && sel.sides.includes('left')) table.appendChild(slot('left'));
+    if (!chain.length) {
+      const e = document.createElement('p');
+      e.className = 'empty';
+      e.textContent = forced ? `A mesa está vazia. ${P[turn].name} começa com ${label(forced)}.` : 'A mesa está vazia.';
+      table.appendChild(e);
+    }
+    chain.forEach((c, k) => {
+      const el = tileEl(c.a, c.b, c.a === c.b ? 'v' : 'h');
+      if (c === lastPlaced) el.classList.add('new');
+      if (chain.length > 1 && (k === 0 || k === chain.length - 1)) el.classList.add('end-mark');
+      table.appendChild(el);
+    });
+    if (sel && sel.sides.includes('right')) table.appendChild(slot('right'));
+
+    $('pile').textContent = P.length === 2 ? `Monte: ${boneyard.length} ${boneyard.length === 1 ? 'pedra' : 'pedras'}` : '';
+    $('pile').hidden = P.length !== 2;
+
+    // Mão
+    const hand = $('hand');
+    hand.innerHTML = '';
+    hand.classList.toggle('idle', !human);
+    const owner = P[m];
+    $('hand-title').textContent = cfg.duo ? `Pedras de ${owner.name}` : 'Suas pedras';
+    const playable = human ? new Set(options(turn).map(o => o.i)) : new Set();
+    owner.hand.forEach((t, i) => {
+      const b = document.createElement('button');
+      b.appendChild(tileEl(t[0], t[1], 'v'));
+      b.setAttribute('aria-label', `Pedra ${t[0]} e ${t[1]}`);
+      if (playable.has(i)) b.classList.add('can');
+      if (i === selected) b.classList.add('sel');
+      b.disabled = !human || !playable.has(i);
+      b.addEventListener('click', () => pick(i));
+      hand.appendChild(b);
+    });
+    if (!owner.hand.length) {
+      const e = document.createElement('span');
+      e.className = 'hidden-hand';
+      e.textContent = 'Sem pedras: bateu!';
+      hand.appendChild(e);
+    }
+  }
+
+  function slot(side) {
+    const b = document.createElement('button');
+    b.className = 'slot';
+    b.textContent = side === 'left' ? '◀ Aqui' : 'Aqui ▶';
+    b.setAttribute('aria-label', side === 'left' ? 'Jogar na ponta da esquerda' : 'Jogar na ponta da direita');
+    b.addEventListener('click', () => { if (selected !== null) play(turn, selected, side); });
+    return b;
+  }
+
+  function pick(i) {
+    if (roundOver || P[turn].cpu || turn !== me()) return;
+    const o = options(turn).find(o => o.i === i);
+    if (!o) return;
+    if (o.sides.length === 1) return play(turn, i, o.sides[0]);
+    selected = selected === i ? null : i;
+    render();
+    if (selected !== null) setStatus('Essa encaixa nas duas pontas: escolha onde jogar.');
+  }
+
+  $('buy').addEventListener('click', () => { if (boneyard.length && !P[turn].cpu) { buy(turn); startTurn(); } });
+  $('pass').addEventListener('click', () => { if (!P[turn].cpu) { $('pass').hidden = true; pass(turn); } });
+  $('again').addEventListener('click', newMatch);
+  $('change').addEventListener('click', () => show('screen-setup'));
+
+  // Abandonar com confirmação dentro da página
+  let quitArmed = false, quitTimer;
+  function resetQuit() {
+    quitArmed = false;
+    clearTimeout(quitTimer);
+    $('quit').textContent = 'Abandonar';
+  }
+  $('quit').addEventListener('click', () => {
+    if (quitArmed) { clearTimers(); resetQuit(); show('screen-setup'); return; }
+    quitArmed = true;
+    $('quit').textContent = 'Toque de novo pra abandonar';
+    quitTimer = setTimeout(resetQuit, 3000);
+  });
+</script>
+<script>
+  // Botão/opção de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    apply(read());
+  })();
+</script>
+</body>
+</html>
