@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quebra-tijolos</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --field: #1d2340;
+    --paddle: #f4f1ea;
+    --ballc: #ffffff;
+    --b1: #e0453a;
+    --b2: #ee8a2a;
+    --b3: #e8b40c;
+    --b4: #4cb26e;
+    --b5: #2f9fd1;
+    --b6: #5b6fe0;
+    --b7: #a35ddb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --ok: #5fd08e;
+      --bad: #ff7a70;
+      --border: #34313b;
+      --field: #11152a;
+      --paddle: #f4f1ea;
+      --ballc: #ffffff;
+      --b1: #f0645a;
+      --b2: #f39a45;
+      --b3: #f2c94c;
+      --b4: #5fd08e;
+      --b5: #4fb5e3;
+      --b6: #7a8bf0;
+      --b7: #b97ae8;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --field: #11152a;
+    --paddle: #f4f1ea;
+    --ballc: #ffffff;
+    --b1: #f0645a;
+    --b2: #f39a45;
+    --b3: #f2c94c;
+    --b4: #5fd08e;
+    --b5: #4fb5e3;
+    --b6: #7a8bf0;
+    --b7: #b97ae8;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --field: #1d2340;
+    --paddle: #f4f1ea;
+    --ballc: #ffffff;
+    --b1: #e0453a;
+    --b2: #ee8a2a;
+    --b3: #e8b40c;
+    --b4: #4cb26e;
+    --b5: #2f9fd1;
+    --b6: #5b6fe0;
+    --b7: #a35ddb;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --field: #11152a;
+    --paddle: #f4f1ea;
+    --ballc: #ffffff;
+    --b1: #f0645a;
+    --b2: #f39a45;
+    --b3: #f2c94c;
+    --b4: #5fd08e;
+    --b5: #4fb5e3;
+    --b6: #7a8bf0;
+    --b7: #b97ae8;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .back-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+  .back-link:hover { color: var(--text); }
+  .tema-btn {
+    padding: 6px 12px; font-size: 0.85rem; font-weight: 600;
+    background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 16px; }
+  button {
+    font: inherit; font-weight: 700; border: none; border-radius: 999px; padding: 12px 22px;
+    cursor: pointer; background: var(--text); color: var(--bg);
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .seg button { border-radius: 12px; background: transparent; color: var(--text); border: 2px solid var(--border); padding: 10px; }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 14px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field input:disabled { opacity: 0.6; }
+  .field input:focus { outline: none; border-color: var(--text); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+  .score { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .score > div {
+    flex: 1; max-width: 160px; min-width: 0; background: var(--card); border: 2px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; text-align: center; transition: border-color 0.2s;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .turn1 { border-color: var(--p1); }
+  .score .turn2 { border-color: var(--p2); }
+  .c1 { color: var(--p1); } .c2 { color: var(--p2); } .cg { color: var(--gold); }
+  .status { text-align: center; font-size: 1.1rem; font-weight: 700; min-height: 1.5em; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .status.end { color: var(--gold); font-size: 1.3rem; }
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+
+  .who { text-align: center; font-weight: 700; margin: 0 0 6px; overflow-wrap: anywhere; }
+  .who.t1 { color: var(--p1); } .who.t2 { color: var(--p2); }
+  .hud { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
+  .hud > div { flex: 1; max-width: 120px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 6px; text-align: center; min-width: 0; }
+  .hud span { display: block; font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .hud small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stage { position: relative; width: min(100%, 420px); margin: 0 auto 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100%; aspect-ratio: 3 / 4; border-radius: 16px; }
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; padding: 16px; text-align: center; border-radius: 16px;
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+  }
+  .overlay h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
+  .overlay p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+  .hint { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0 0 12px; }
+  #lives { color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Quebra-tijolos 🧱</h1>
+
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>bata seu recorde</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>cada um joga na sua vez</small></button>
+      </div>
+
+      <div id="duo-fields" hidden>
+      <div class="field f1">
+        <label for="name1" id="label1">Jogador 1</label>
+        <input id="name1" maxlength="20" placeholder="Jogador 1" autocomplete="off">
+      </div>
+      <div class="field f2">
+        <label for="name2">Jogador 2</label>
+        <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+      </div>
+
+      </div>
+      <p class="rules">
+        Quebre todos os tijolos com a bola sem deixar ela cair. São 3 vidas.
+        Os tijolos de cima valem mais, e os escuros precisam de duas batidas. Cada fase tem um desenho novo.
+      </p>
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-handoff">
+    <div class="panel center">
+      <div class="big">🔁</div>
+      <h2 id="handoff-title"></h2>
+      <p id="handoff-text"></p>
+      <button id="handoff-ok">Começar minha vez</button>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game">
+    <p class="who" id="who" hidden></p>
+    <div class="hud">
+      <div><span id="points">0</span><small>Pontos</small></div>
+      <div><span id="phase">1</span><small>Fase</small></div>
+      <div><span id="lives">❤❤❤</span><small>Vidas</small></div>
+      <div><span class="cg" id="best">–</span><small id="best-label">Recorde</small></div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="canvas" aria-label="Campo do quebra-tijolos"></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="ov-title">Pronto?</h2>
+        <p id="ov-text"></p>
+        <button id="ov-btn">Começar</button>
+      </div>
+    </div>
+    <p class="hint">Arraste o dedo no campo pra mover a raquete e toque pra lançar a bola. Teclado: ← → e Espaço.</p>
+    <div class="controls">
+      <button id="pause" class="secondary">❚❚ Pausar</button>
+      <button id="to-setup" class="secondary">Trocar modo</button>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-end">
+    <div class="panel center">
+      <div class="big" id="end-icon">🏆</div>
+      <h2 id="end-title"></h2>
+      <p id="end-detail"></p>
+      <div class="controls">
+        <button id="again">Jogar de novo</button>
+        <button id="change" class="secondary">Trocar modo</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+  }
+  function setStatus(text, end = false) {
+    const s = $('status'); if (!s) return;
+    s.textContent = text; s.classList.toggle('end', end);
+  }
+  // Nomes dos dois jogadores a partir dos campos name1/name2
+  function readNames(duo, def1 = 'Você', def2 = 'Computador') {
+    let a = ($('name1') && $('name1').value.trim()) || (duo ? 'Jogador 1' : def1);
+    let b = duo ? (($('name2') && $('name2').value.trim()) || 'Jogador 2') : def2;
+    if (a === b) { a += ' (1)'; b += ' (2)'; }
+    return { 1: a, 2: b };
+  }
+  // Confirmação de "Abandonar" dentro da página (toque duas vezes)
+  function armQuit(btn, onQuit) {
+    let armed = false, t;
+    const reset = () => { armed = false; clearTimeout(t); btn.textContent = btn.dataset.label || 'Abandonar'; };
+    btn.addEventListener('click', () => {
+      if (btn.dataset.free === '1' || armed) { reset(); onQuit(); return; }
+      armed = true; btn.textContent = 'Toque de novo pra abandonar';
+      t = setTimeout(reset, 3000);
+    });
+    return reset;
+  }
+  // Recorde guardado só neste navegador
+  function readBest(key) { try { const v = localStorage.getItem(key); return v === null ? null : JSON.parse(v); } catch { return null; } }
+  function saveBest(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+
+
+  const W = 300, H = 400, PW = 56, PH = 9, R = 5, COLS = 10, BW = 27, BH = 11, GAP = 2, TOP = 46;
+  const ROW_COLORS = ['--b1', '--b2', '--b3', '--b4', '--b5', '--b6', '--b7'];
+  // Desenhos das fases: '#' tijolo comum, '@' tijolo duro (2 batidas), '.' vazio
+  const PHASES = [
+    ['##########', '##########', '##########', '##########', '##########'],
+    ['....##....', '...####...', '..######..', '.########.', '##########', '.@@@@@@@@.'],
+    ['#.#.#.#.#.', '.#.#.#.#.#', '#.#.#.#.#.', '.#.#.#.#.#', '@@@@@@@@@@', '##########'],
+    ['@........@', '#@......@#', '##@....@##', '###@..@###', '####@@####', '##########', '##########'],
+    ['@@@@@@@@@@', '#........#', '#.@@@@@@.#', '#.#....#.#', '#.#.@@.#.#', '#.#....#.#', '##########'],
+  ];
+  let duo = false, names, player = 1, results = {};
+  let bricks, paddle, ball, points, lives, phase, state = 'ready', last = 0, keyDir = 0;
+
+  segmented($('mode'), b => { duo = b.dataset.mode === 'duo'; $('duo-fields').hidden = !duo; });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') id === 'name1' ? $('name2').focus() : $('start').click(); }));
+
+  $('start').addEventListener('click', () => {
+    if (duo) { names = readNames(true); results = {}; handoff(1); }
+    else { player = 1; newGame(); show('screen-game'); resize(); }
+  });
+  function handoff(pn) {
+    player = pn;
+    $('handoff-title').textContent = `Vez de ${names[pn]}`;
+    $('handoff-text').textContent = pn === 1 ? `${names[1]} joga primeiro, depois ${names[2]}.` : `${names[1]} fez ${results[1]} pontos. Consegue passar?`;
+    show('screen-handoff');
+  }
+  $('handoff-ok').addEventListener('click', () => { newGame(); show('screen-game'); resize(); });
+
+  function newGame() {
+    points = 0; lives = 3; phase = 0;
+    paddle = { x: W / 2, target: W / 2 };
+    loadPhase();
+    if (duo) {
+      $('who').hidden = false;
+      $('who').textContent = `Vez de ${names[player]}`;
+      $('who').className = `who t${player}`;
+      $('best-label').textContent = player === 2 ? names[1] : 'Adversário';
+      $('best').textContent = player === 2 ? results[1] : '–';
+    } else {
+      $('who').hidden = true;
+      $('best-label').textContent = 'Recorde';
+      $('best').textContent = readBest('tijolos-best') ?? '–';
+    }
+    state = 'ready';
+    overlay('Pronto?', 'Toque no campo pra lançar a bola.', 'Começar');
+    hud();
+  }
+
+  function loadPhase() {
+    const design = PHASES[phase % PHASES.length];
+    const round = Math.floor(phase / PHASES.length); // depois da última, recomeça mais rápido
+    bricks = [];
+    design.forEach((row, r) => [...row].forEach((ch, c) => {
+      if (ch === '.') return;
+      bricks.push({ x: 3 + c * (BW + GAP) + 1, y: TOP + r * (BH + GAP), hp: ch === '@' ? 2 : 1, row: r, value: (design.length - r) * 10 });
+    }));
+    ball = { x: paddle.x, y: H - 30 - R, vx: 0, vy: 0, speed: 200 + phase * 12 + round * 30, stuck: true };
+    hud();
+  }
+
+  function hud() {
+    $('points').textContent = points;
+    $('phase').textContent = phase + 1;
+    $('lives').textContent = lives > 0 ? '❤'.repeat(lives) : '–';
+  }
+
+  function overlay(t, p, btn) {
+    $('ov-title').textContent = t; $('ov-text').textContent = p; $('ov-btn').textContent = btn;
+    $('overlay').hidden = false;
+  }
+  function run() {
+    state = 'running';
+    $('overlay').hidden = true;
+    $('pause').textContent = '❚❚ Pausar';
+    last = performance.now();
+    requestAnimationFrame(loop);
+  }
+  function pause() {
+    if (state !== 'running') return;
+    state = 'paused';
+    $('pause').textContent = '▶ Continuar';
+    overlay('Pausado', '', 'Continuar');
+  }
+  function launch() {
+    if (!ball.stuck) return;
+    const a = (Math.random() * 0.6 - 0.3);
+    ball.vx = Math.sin(a); ball.vy = -Math.cos(a);
+    ball.stuck = false;
+  }
+  $('ov-btn').addEventListener('click', () => {
+    if (state === 'over') return afterOver();
+    run();
+  });
+  $('pause').addEventListener('click', () => state === 'paused' ? run() : pause());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  $('to-setup').addEventListener('click', () => { state = 'ready'; show('screen-setup'); });
+
+  /* ---------- Física ---------- */
+  function loop(now) {
+    if (state !== 'running') return;
+    const dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    step(dt);
+    draw();
+    if (state === 'running') requestAnimationFrame(loop);
+  }
+
+  const clampX = x => Math.max(PW / 2, Math.min(W - PW / 2, x));
+
+  function step(dt) {
+    if (keyDir) paddle.target = clampX(paddle.x + keyDir * 380 * dt);
+    const d = paddle.target - paddle.x;
+    paddle.x = clampX(paddle.x + Math.sign(d) * Math.min(Math.abs(d), 1000 * dt));
+    if (ball.stuck) { ball.x = paddle.x; ball.y = H - 30 - R; return; }
+
+    const n = 4;
+    for (let s = 0; s < n; s++) {
+      const px = ball.x, py = ball.y;
+      ball.x += ball.vx * ball.speed * dt / n;
+      ball.y += ball.vy * ball.speed * dt / n;
+      if (ball.x < R) { ball.x = R; ball.vx = Math.abs(ball.vx); }
+      if (ball.x > W - R) { ball.x = W - R; ball.vx = -Math.abs(ball.vx); }
+      if (ball.y < R) { ball.y = R; ball.vy = Math.abs(ball.vy); }
+      // raquete
+      const py0 = H - 30;
+      if (ball.vy > 0 && ball.y + R >= py0 && py + R <= py0 + 2 && Math.abs(ball.x - paddle.x) <= PW / 2 + R) {
+        const off = Math.max(-1, Math.min(1, (ball.x - paddle.x) / (PW / 2)));
+        const a = off * 1.05;
+        ball.vx = Math.sin(a); ball.vy = -Math.cos(a);
+        ball.y = py0 - R;
+        ball.speed = Math.min(430, ball.speed * 1.015);
+      }
+      // tijolos
+      for (const b of bricks) {
+        if (b.hp <= 0) continue;
+        if (ball.x + R < b.x || ball.x - R > b.x + BW || ball.y + R < b.y || ball.y - R > b.y + BH) continue;
+        // decide se bateu pelo lado ou por cima/baixo olhando de onde a bola veio
+        const fromSide = px + R <= b.x || px - R >= b.x + BW;
+        if (fromSide) ball.vx = -ball.vx; else ball.vy = -ball.vy;
+        b.hp--;
+        if (b.hp === 0) { points += b.value; try { navigator.vibrate && navigator.vibrate(5); } catch {} }
+        hud();
+        break;
+      }
+      if (ball.y > H + R) return loseLife();
+    }
+    if (!bricks.some(b => b.hp > 0)) nextPhase();
+  }
+
+  function loseLife() {
+    lives--;
+    hud();
+    if (lives <= 0) return gameOver();
+    ball = { x: paddle.x, y: H - 30 - R, vx: 0, vy: 0, speed: Math.max(200, ball.speed * 0.85), stuck: true };
+    state = 'paused';
+    overlay('Perdeu uma vida 💔', `Restam ${lives}. Toque pra continuar.`, 'Continuar');
+  }
+
+  function nextPhase() {
+    points += 100 * (phase + 1); // bônus da fase
+    phase++;
+    loadPhase();
+    state = 'paused';
+    draw();
+    overlay(`Fase ${phase} completa! 🎉`, `+${100 * phase} de bônus. Próxima: fase ${phase + 1}.`, 'Continuar');
+  }
+
+  function gameOver() {
+    state = 'over';
+    draw();
+    if (duo) {
+      results[player] = points;
+      overlay('Fim de jogo', `${names[player]} fez ${points} pontos.`, player === 1 ? `Passar pra ${names[2]}` : 'Ver resultado');
+    } else {
+      const best = readBest('tijolos-best') || 0;
+      let msg = `Você fez ${points} pontos e chegou na fase ${phase + 1}.`;
+      if (points > best) { saveBest('tijolos-best', points); $('best').textContent = points; if (best) msg += ' Novo recorde! 🏆'; }
+      overlay('Fim de jogo', msg, 'Jogar de novo');
+    }
+  }
+
+  function afterOver() {
+    if (!duo) { newGame(); return run(); }
+    if (player === 1) return handoff(2);
+    const [a, b] = [results[1], results[2]];
+    const w = a === b ? 0 : (a > b ? 1 : 2);
+    $('end-icon').textContent = w ? '🏆' : '🤝';
+    $('end-title').textContent = w ? `${names[w]} venceu!` : 'Empate!';
+    $('end-detail').textContent = `${names[1]}: ${a} pontos · ${names[2]}: ${b} pontos`;
+    show('screen-end');
+  }
+  $('again').addEventListener('click', () => { results = {}; handoff(1); });
+  $('change').addEventListener('click', () => show('screen-setup'));
+
+  /* ---------- Controles ---------- */
+  const canvas = $('canvas');
+  const toX = e => { const r = canvas.getBoundingClientRect(); return (e.clientX - r.left) / r.width * W; };
+  canvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    paddle.target = clampX(toX(e));
+    if (state === 'ready') run();
+    if (state === 'running') launch();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!(e.buttons || e.pointerType === 'touch')) return;
+    paddle.target = clampX(toX(e));
+    if (state !== 'running') { paddle.x = paddle.target; if (ball.stuck) ball.x = paddle.x; draw(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (!$('screen-game').classList.contains('active')) return;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { keyDir = -1; e.preventDefault(); }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keyDir = 1; e.preventDefault(); }
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (state === 'running') { if (ball.stuck) launch(); else pause(); }
+      else if (state === 'ready' || state === 'paused') { run(); launch(); }
+    }
+  });
+  document.addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D'].includes(e.key)) keyDir = 0; });
+
+  /* ---------- Desenho ---------- */
+  const ctx = canvas.getContext('2d');
+  let scale = 1;
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    if (!r.width) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.width * 4 / 3 * dpr);
+    scale = canvas.width / W;
+    draw();
+  }
+  window.addEventListener('resize', resize);
+  document.addEventListener('tema', () => draw());
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  function draw() {
+    if (!bricks) return;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.fillStyle = css('--field');
+    ctx.fillRect(0, 0, W, H);
+    const colors = ROW_COLORS.map(css);
+    for (const b of bricks) {
+      if (b.hp <= 0) continue;
+      ctx.fillStyle = colors[b.row % colors.length];
+      ctx.beginPath(); ctx.roundRect(b.x, b.y, BW, BH, 3); ctx.fill();
+      if (b.hp === 2) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.roundRect(b.x, b.y, BW, BH, 3); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(b.x + 2.5, b.y + 2.5, BW - 5, BH - 5); }
+    }
+    ctx.fillStyle = css('--paddle');
+    ctx.beginPath(); ctx.roundRect(paddle.x - PW / 2, H - 30, PW, PH, 5); ctx.fill();
+    ctx.fillStyle = css('--ballc');
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, R, 0, Math.PI * 2); ctx.fill();
+  }
+</script>
+<script>
+  // Botão de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.dispatchEvent(new CustomEvent('tema'));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    apply(read());
+  })();
+</script>
+</body>
+</html>
