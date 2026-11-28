@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cobrinha</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --field: #e3eddc;
+    --field-alt: #d8e6cf;
+    --snake: #2e8a52;
+    --snake-head: #1d6b3c;
+    --food: #e0452f;
+    --pad-body: #e7e2d8;
+    --pad-key: #34323a;
+    --pad-key-edge: #1c1b20;
+    --pad-arrow: #b4b0b9;
+    --pad-action: #d9433b;
+    --border: #e2ddd2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --field: #1d2a20;
+      --field-alt: #223126;
+      --snake: #5fd08e;
+      --snake-head: #9be8b8;
+      --food: #ff6a4d;
+      --pad-body: #2a2830;
+      --pad-key: #4a4752;
+      --pad-key-edge: #19181d;
+      --pad-arrow: #d6d2dc;
+      --pad-action: #e5574a;
+      --border: #34313b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --field: #1d2a20;
+    --field-alt: #223126;
+    --snake: #5fd08e;
+    --snake-head: #9be8b8;
+    --food: #ff6a4d;
+    --pad-body: #2a2830;
+    --pad-key: #4a4752;
+    --pad-key-edge: #19181d;
+    --pad-arrow: #d6d2dc;
+    --pad-action: #e5574a;
+    --border: #34313b;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --field: #e3eddc;
+    --field-alt: #d8e6cf;
+    --snake: #2e8a52;
+    --snake-head: #1d6b3c;
+    --food: #e0452f;
+    --pad-body: #e7e2d8;
+    --pad-key: #34323a;
+    --pad-key-edge: #1c1b20;
+    --pad-arrow: #b4b0b9;
+    --pad-action: #d9433b;
+    --border: #e2ddd2;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --field: #1d2a20;
+    --field-alt: #223126;
+    --snake: #5fd08e;
+    --snake-head: #9be8b8;
+    --food: #ff6a4d;
+    --pad-body: #2a2830;
+    --pad-key: #4a4752;
+    --pad-key-edge: #19181d;
+    --pad-arrow: #d6d2dc;
+    --pad-action: #e5574a;
+    --border: #34313b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 520px; }
+  .back-link { display: inline-block; color: var(--muted); text-decoration: none; font-weight: 600; margin-bottom: 8px; }
+  .back-link:hover { color: var(--text); }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .topbar a { margin-bottom: 0 !important; }
+  .tema-btn {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 16px;
+  }
+
+  button {
+    font: inherit;
+    font-weight: 700;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 22px;
+    cursor: pointer;
+    background: var(--text);
+    color: var(--bg);
+  }
+  button.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--p1); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+  /* Configuração */
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .seg button {
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    border: 2px solid var(--border);
+    padding: 10px;
+  }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%;
+    font: inherit;
+    font-size: 1.1rem;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 2px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+  }
+  .field.f1 input:focus { outline: none; border-color: var(--p1); }
+  .field.f2 input:focus { outline: none; border-color: var(--p2); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+
+  /* Placar */
+  .score {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .score div {
+    flex: 1;
+    max-width: 150px;
+    min-width: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .csnake { color: var(--snake); }
+  .cgold { color: var(--gold); }
+
+  .who { text-align: center; font-weight: 700; margin: 0 0 6px; font-size: 1.1rem; overflow-wrap: anywhere; }
+  .who.t1 { color: var(--p1); }
+  .who.t2 { color: var(--p2); }
+
+  /* Campo */
+  .stage {
+    position: relative;
+    width: min(100%, 440px);
+    aspect-ratio: 1;
+    margin: 0 auto 14px;
+    touch-action: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 14px;
+    border: 3px solid var(--snake);
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px;
+    text-align: center;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+  }
+  .overlay h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
+  .overlay p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+
+  /* Controle estilo videogame: direcional em cruz + botão de ação */
+  .gamepad {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: min(100%, 440px);
+    margin: 0 auto 10px;
+    padding: 18px 26px;
+    background: var(--pad-body);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dpad {
+    --u: 50px;
+    display: grid;
+    grid-template-columns: repeat(3, var(--u));
+    grid-template-rows: repeat(3, var(--u));
+    filter: drop-shadow(0 4px 0 var(--pad-key-edge));
+  }
+  .dpad button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: var(--pad-key);
+    color: var(--pad-arrow);
+    touch-action: none;
+    transition: transform 0.06s, background 0.06s, color 0.06s;
+  }
+  .dpad button::before { content: ""; width: 0; height: 0; border: 9px solid transparent; }
+  .dpad .up { grid-area: 1 / 2; border-radius: 9px 9px 0 0; }
+  .dpad .down { grid-area: 3 / 2; border-radius: 0 0 9px 9px; }
+  .dpad .left { grid-area: 2 / 1; border-radius: 9px 0 0 9px; }
+  .dpad .right { grid-area: 2 / 3; border-radius: 0 9px 9px 0; }
+  .dpad .up::before { border-bottom: 13px solid currentColor; border-top-width: 0; margin-top: -6px; }
+  .dpad .down::before { border-top: 13px solid currentColor; border-bottom-width: 0; margin-bottom: -6px; }
+  .dpad .left::before { border-right: 13px solid currentColor; border-left-width: 0; margin-left: -6px; }
+  .dpad .right::before { border-left: 13px solid currentColor; border-right-width: 0; margin-right: -6px; }
+  .dpad .hub {
+    grid-area: 2 / 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--pad-key);
+  }
+  .dpad .hub::after {
+    content: "";
+    width: 42%;
+    height: 42%;
+    border-radius: 50%;
+    background: color-mix(in srgb, #000000 22%, var(--pad-key));
+    box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+  }
+  .dpad button.pressed { background: color-mix(in srgb, #000000 25%, var(--pad-key)); color: var(--snake); }
+  .dpad .up.pressed { transform: translateY(3px); }
+  .dpad .down.pressed { transform: translateY(-1px) scaleY(0.97); }
+  .dpad .left.pressed { transform: translateX(3px); }
+  .dpad .right.pressed { transform: translateX(-3px); }
+  .dpad button:focus-visible { outline-offset: -3px; }
+
+  .stick {
+    --size: 150px;
+    --knob: 66px;
+    position: relative;
+    width: var(--size);
+    height: var(--size);
+    flex: none;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, color-mix(in srgb, #000000 18%, var(--pad-key)) 0 55%, var(--pad-key) 56%);
+    box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.45), 0 3px 0 var(--pad-key-edge);
+    touch-action: none;
+    cursor: grab;
+  }
+  .stick:active { cursor: grabbing; }
+  .stick:focus-visible { outline: 3px solid var(--p1); outline-offset: 4px; }
+  /* Marquinhas das 4 direções */
+  .stick .mark {
+    position: absolute;
+    width: 0;
+    height: 0;
+    border: 6px solid transparent;
+    opacity: 0.55;
+    transition: opacity 0.1s;
+  }
+  .stick .mark.up { top: 7px; left: calc(50% - 6px); border-bottom: 8px solid var(--pad-arrow); border-top-width: 0; }
+  .stick .mark.down { bottom: 7px; left: calc(50% - 6px); border-top: 8px solid var(--pad-arrow); border-bottom-width: 0; }
+  .stick .mark.left { left: 7px; top: calc(50% - 6px); border-right: 8px solid var(--pad-arrow); border-left-width: 0; }
+  .stick .mark.right { right: 7px; top: calc(50% - 6px); border-left: 8px solid var(--pad-arrow); border-right-width: 0; }
+  .stick .mark.on { opacity: 1; }
+  .stick .mark.up.on { border-bottom-color: var(--snake); }
+  .stick .mark.down.on { border-top-color: var(--snake); }
+  .stick .mark.left.on { border-right-color: var(--snake); }
+  .stick .mark.right.on { border-left-color: var(--snake); }
+  .knob {
+    position: absolute;
+    left: calc(50% - var(--knob) / 2);
+    top: calc(50% - var(--knob) / 2);
+    width: var(--knob);
+    height: var(--knob);
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, color-mix(in srgb, #ffffff 22%, var(--pad-key)), var(--pad-key) 62%, var(--pad-key-edge));
+    box-shadow: 0 5px 10px rgba(0, 0, 0, 0.4), inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
+    pointer-events: none;
+  }
+  /* Textura de borracha no topo da bolinha */
+  .knob::after {
+    content: "";
+    position: absolute;
+    inset: 22%;
+    border-radius: 50%;
+    background: repeating-radial-gradient(circle, color-mix(in srgb, #000000 20%, var(--pad-key)) 0 2px, transparent 2px 5px);
+    opacity: 0.6;
+  }
+  .stick.dragging .knob { transition: none; }
+
+  .action { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .action button {
+    width: 68px;
+    height: 68px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--pad-action);
+    color: #ffffff;
+    font-size: 1.3rem;
+    letter-spacing: -2px;
+    box-shadow: 0 5px 0 color-mix(in srgb, #000000 38%, var(--pad-action));
+    touch-action: manipulation;
+    transition: transform 0.06s, box-shadow 0.06s;
+  }
+  .action button:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, #000000 38%, var(--pad-action)); }
+  .action small { color: var(--muted); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  @media (prefers-reduced-motion: reduce) { .knob, .dpad button, .action button { transition: none; } }
+  .keys-hint { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0 0 14px; }
+
+  /* Passe o aparelho / resultado */
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Cobrinha 🐍</h1>
+
+  <!-- Configuração -->
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>bata seu recorde</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>um de cada vez</small></button>
+      </div>
+
+      <p class="group-label">Velocidade</p>
+      <div class="seg" id="speed">
+        <button data-ms="170" aria-pressed="false">🐢 Devagar</button>
+        <button data-ms="120" aria-pressed="true">🐍 Normal</button>
+        <button data-ms="80" aria-pressed="false">⚡ Rápido</button>
+      </div>
+
+      <p class="group-label">Bordas</p>
+      <div class="seg" id="walls">
+        <button data-walls="1" aria-pressed="true">🧱 Batem<small>encostou, perdeu</small></button>
+        <button data-walls="0" aria-pressed="false">🌀 Atravessam<small>sai do outro lado</small></button>
+      </div>
+
+      <p class="group-label">Controle</p>
+      <div class="seg" id="pad-type">
+        <button data-pad="stick" aria-pressed="true">🕹️ Analógico<small>arrastar a bolinha</small></button>
+        <button data-pad="dpad" aria-pressed="false">✚ Direcional<small>setas de videogame</small></button>
+      </div>
+
+      <div id="duo-fields" hidden>
+        <div class="field f1">
+          <label for="name1">Jogador 1</label>
+          <input id="name1" maxlength="20" placeholder="Jogador 1" autocomplete="off">
+        </div>
+        <div class="field f2">
+          <label for="name2">Jogador 2</label>
+          <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+        </div>
+        <p class="rules">Cada um joga uma partida, um depois do outro. Ganha quem fizer mais pontos.</p>
+      </div>
+
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <!-- Passe o aparelho -->
+  <section class="screen" id="screen-handoff">
+    <div class="panel center">
+      <div class="big">🔁</div>
+      <h2 id="handoff-title"></h2>
+      <p id="handoff-text"></p>
+      <button id="handoff-ok">Começar minha vez</button>
+    </div>
+  </section>
+
+  <!-- Jogo -->
+  <section class="screen" id="screen-game">
+    <div class="score">
+      <div><span class="csnake" id="points">0</span><small>Pontos</small></div>
+      <div><span id="size">3</span><small>Tamanho</small></div>
+      <div><span class="cgold" id="best">–</span><small id="best-label">Recorde</small></div>
+    </div>
+    <p class="who" id="who" hidden></p>
+
+    <div class="stage" id="stage">
+      <canvas id="canvas" aria-label="Campo da cobrinha"></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="ov-title">Pronto?</h2>
+        <p id="ov-text">Use as setas, deslize o dedo no campo ou os botões abaixo.</p>
+        <button id="ov-btn">Começar</button>
+      </div>
+    </div>
+
+    <div class="gamepad">
+      <div class="stick" id="stick" tabindex="0" role="group" aria-label="Analógico: arraste pra mudar a direção">
+        <span class="mark up"></span>
+        <span class="mark down"></span>
+        <span class="mark left"></span>
+        <span class="mark right"></span>
+        <span class="knob" id="knob"></span>
+      </div>
+      <div class="dpad" id="dpad" hidden role="group" aria-label="Direcional">
+        <button class="up" data-dir="up" aria-label="Cima"></button>
+        <button class="left" data-dir="left" aria-label="Esquerda"></button>
+        <span class="hub"></span>
+        <button class="right" data-dir="right" aria-label="Direita"></button>
+        <button class="down" data-dir="down" aria-label="Baixo"></button>
+      </div>
+      <div class="action">
+        <button id="pause" aria-label="Pausar">❚❚</button>
+        <small id="pause-label">Pausar</small>
+      </div>
+    </div>
+    <p class="keys-hint">Teclado: setas ou WASD · Espaço pausa</p>
+
+    <div class="controls">
+      <button id="swap-pad" class="secondary"></button>
+      <button id="to-setup" class="secondary">Trocar modo</button>
+    </div>
+  </section>
+
+  <!-- Resultado da dupla -->
+  <section class="screen" id="screen-result">
+    <div class="panel center">
+      <div class="big" id="result-icon">🏆</div>
+      <h2 id="result-title"></h2>
+      <p id="result-detail"></p>
+      <div class="controls">
+        <button id="again">Jogar de novo</button>
+        <button id="change" class="secondary">Trocar modo</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const G = 20; // casas por lado
+  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+  let duo = false, baseMs = 120, walls = true;
+  const names = { 1: 'Jogador 1', 2: 'Jogador 2' };
+  const results = { 1: null, 2: null };
+  let player = 1;
+
+  // Estado da partida
+  let snake, dir, queue, food, points, ms, state, timer;
+  // state: 'ready' | 'running' | 'paused' | 'over'
+
+  /* ---------- Configuração ---------- */
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  segmented($('mode'), b => { duo = b.dataset.mode === 'duo'; $('duo-fields').hidden = !duo; });
+  segmented($('speed'), b => { baseMs = Number(b.dataset.ms); });
+  segmented($('walls'), b => { walls = b.dataset.walls === '1'; });
+
+  // Tipo de controle: analógico (arrastar) ou direcional (setas). Fica lembrado neste navegador.
+  let padType = 'stick';
+  try { if (localStorage.getItem('cobrinha-controle') === 'dpad') padType = 'dpad'; } catch {}
+  function setPad(type) {
+    padType = type;
+    try { localStorage.setItem('cobrinha-controle', type); } catch {}
+    $('stick').hidden = type !== 'stick';
+    $('dpad').hidden = type !== 'dpad';
+    $('pad-type').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pad === type)));
+    $('swap-pad').textContent = type === 'stick' ? '✚ Usar direcional' : '🕹️ Usar analógico';
+  }
+  segmented($('pad-type'), b => setPad(b.dataset.pad));
+
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+    if (id === 'screen-game') resize();
+  }
+
+  $('start').addEventListener('click', () => {
+    if (duo) {
+      names[1] = $('name1').value.trim() || 'Jogador 1';
+      names[2] = $('name2').value.trim() || 'Jogador 2';
+      if (names[1] === names[2]) { names[1] += ' (1)'; names[2] += ' (2)'; }
+      results[1] = results[2] = null;
+      handoff(1);
+    } else {
+      newGame();
+      show('screen-game');
+    }
+  });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') id === 'name1' ? $('name2').focus() : $('start').click();
+  }));
+
+  function handoff(pn) {
+    player = pn;
+    $('handoff-title').textContent = `Vez de ${names[pn]}`;
+    $('handoff-text').textContent = pn === 1
+      ? `${names[1]} joga primeiro. Depois é a vez de ${names[2]}.`
+      : `${names[1]} fez ${results[1]} ${results[1] === 1 ? 'ponto' : 'pontos'}. Consegue passar?`;
+    show('screen-handoff');
+  }
+  $('handoff-ok').addEventListener('click', () => { newGame(); show('screen-game'); });
+
+  /* ---------- Recorde (só neste navegador) ---------- */
+  const bestKey = () => `cobrinha-best-${baseMs}-${walls ? 'paredes' : 'livre'}`;
+  function readBest() {
+    try { const v = Number(localStorage.getItem(bestKey())); return v > 0 ? v : 0; } catch { return 0; }
+  }
+  function saveBest(v) {
+    try { localStorage.setItem(bestKey(), String(v)); } catch {}
+  }
+
+  /* ---------- Partida ---------- */
+  function newGame() {
+    clearTimeout(timer);
+    const mid = Math.floor(G / 2);
+    snake = [[mid - 1, mid], [mid - 2, mid], [mid - 3, mid]]; // cabeça primeiro
+    dir = 'right';
+    queue = [];
+    points = 0;
+    ms = baseMs;
+    placeFood();
+    state = 'ready';
+    if (duo) {
+      $('who').hidden = false;
+      $('who').textContent = `Vez de ${names[player]}`;
+      $('who').className = 'who t' + player;
+      $('best-label').textContent = player === 2 ? names[1] : 'Adversário';
+      $('best').textContent = player === 2 ? results[1] : '–';
+    } else {
+      $('who').hidden = true;
+      $('best-label').textContent = 'Recorde';
+      $('best').textContent = readBest() || '–';
+    }
+    overlay('Pronto?', 'Use as setas, deslize o dedo no campo ou os botões abaixo.', 'Começar');
+    updateHud();
+    draw();
+  }
+
+  function placeFood() {
+    const busy = new Set(snake.map(([x, y]) => y * G + x));
+    const free = [];
+    for (let i = 0; i < G * G; i++) if (!busy.has(i)) free.push(i);
+    if (!free.length) { food = null; return; }
+    const i = free[Math.floor(Math.random() * free.length)];
+    food = [i % G, Math.floor(i / G)];
+  }
+
+  function updateHud() {
+    $('points').textContent = points;
+    $('size').textContent = snake.length;
+    const paused = state === 'paused';
+    $('pause').textContent = paused ? '▶\uFE0E' : '❚❚';
+    $('pause').setAttribute('aria-label', paused ? 'Continuar' : 'Pausar');
+    $('pause-label').textContent = paused ? 'Continuar' : 'Pausar';
+    $('pause').disabled = state === 'ready' || state === 'over';
+  }
+
+  function overlay(title, text, btn) {
+    $('ov-title').textContent = title;
+    $('ov-text').textContent = text;
+    $('ov-btn').textContent = btn;
+    $('overlay').hidden = false;
+  }
+
+  function run() {
+    state = 'running';
+    $('overlay').hidden = true;
+    updateHud();
+    clearTimeout(timer);
+    timer = setTimeout(tick, ms);
+  }
+
+  function pause() {
+    if (state !== 'running') return;
+    state = 'paused';
+    clearTimeout(timer);
+    overlay('Pausado', 'Toque em continuar quando quiser.', 'Continuar');
+    updateHud();
+  }
+
+  $('ov-btn').addEventListener('click', () => {
+    if (state === 'ready' || state === 'paused') run();
+    else if (state === 'over') afterOver();
+  });
+  $('pause').addEventListener('click', () => state === 'paused' ? run() : pause());
+
+  function turn(d) {
+    if (state === 'ready') run();
+    if (state !== 'running') return;
+    // Compara com a última direção da fila, pra não dar meia-volta entre dois passos
+    const last = queue.length ? queue[queue.length - 1] : dir;
+    if (d === last || d === OPPOSITE[last] || queue.length >= 2) return;
+    queue.push(d);
+  }
+
+  function tick() {
+    if (queue.length) dir = queue.shift();
+    const [dx, dy] = DIRS[dir];
+    let [x, y] = snake[0];
+    x += dx; y += dy;
+    if (!walls) { x = (x + G) % G; y = (y + G) % G; }
+
+    const eating = food && x === food[0] && y === food[1];
+    // A ponta do rabo sai neste passo (se não comeu), então pode ocupar a casa dela
+    const body = eating ? snake : snake.slice(0, -1);
+    const hitWall = x < 0 || y < 0 || x >= G || y >= G;
+    if (hitWall || body.some(([bx, by]) => bx === x && by === y)) return gameOver(hitWall ? 'Bateu na parede!' : 'Mordeu o próprio rabo!');
+
+    snake.unshift([x, y]);
+    if (eating) {
+      points++;
+      ms = Math.max(45, Math.round(ms * 0.97)); // acelera um pouco a cada comida
+      placeFood();
+      if (!food) { draw(); return gameOver('Encheu o campo inteiro! 🏆'); }
+    } else {
+      snake.pop();
+    }
+    updateHud();
+    draw();
+    timer = setTimeout(tick, ms);
+  }
+
+  function gameOver(why) {
+    state = 'over';
+    clearTimeout(timer);
+    draw(true);
+    updateHud();
+    const pts = `${points} ${points === 1 ? 'ponto' : 'pontos'}`;
+    if (duo) {
+      results[player] = points;
+      overlay(why, `${names[player]} fez ${pts}.`, player === 1 ? `Passar pra ${names[2]}` : 'Ver resultado');
+    } else {
+      const best = readBest();
+      let text = `Você fez ${pts}.`;
+      if (points > best) {
+        saveBest(points);
+        $('best').textContent = points;
+        if (best) text += ' Novo recorde! 🏆';
+      }
+      overlay(why, text, 'Jogar de novo');
+    }
+    $('ov-btn').focus();
+  }
+
+  function afterOver() {
+    if (!duo) { newGame(); run(); return; }
+    if (player === 1) return handoff(2);
+    const [a, b] = [results[1], results[2]];
+    if (a === b) {
+      $('result-icon').textContent = '🤝';
+      $('result-title').textContent = 'Empate!';
+    } else {
+      $('result-icon').textContent = '🏆';
+      $('result-title').textContent = `${names[a > b ? 1 : 2]} venceu!`;
+    }
+    $('result-detail').textContent = `${names[1]}: ${a} · ${names[2]}: ${b}`;
+    show('screen-result');
+  }
+
+  $('again').addEventListener('click', () => { results[1] = results[2] = null; handoff(1); });
+  $('change').addEventListener('click', () => show('screen-setup'));
+  $('to-setup').addEventListener('click', () => { clearTimeout(timer); state = 'over'; show('screen-setup'); });
+
+  /* ---------- Controles ---------- */
+  const KEYS = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right',
+  };
+  document.addEventListener('keydown', e => {
+    if (!$('screen-game').classList.contains('active') || e.target.tagName === 'INPUT') return;
+    if (KEYS[e.key]) { e.preventDefault(); flash(KEYS[e.key]); turn(KEYS[e.key]); return; }
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (state === 'running') pause();
+      else if (state === 'paused' || state === 'ready') run();
+    }
+  });
+  // Direcional: afunda enquanto o dedo está em cima, e acende quando usa o teclado
+  document.querySelectorAll('.dpad button').forEach(b => {
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      b.classList.add('pressed');
+      try { navigator.vibrate && navigator.vibrate(8); } catch {}
+      turn(b.dataset.dir);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => b.classList.remove('pressed')));
+  });
+  // Analógico: arraste a bolinha; a direção é o lado pra onde ela foi puxada
+  const stick = $('stick'), knob = $('knob');
+  const DEADZONE = 16; // px antes de virar
+  let dragging = null;
+
+  function knobTo(x, y) { knob.style.transform = `translate(${x}px, ${y}px)`; }
+  function markOn(d) {
+    stick.querySelectorAll('.mark').forEach(m => m.classList.toggle('on', m.classList.contains(d)));
+  }
+
+  stick.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    stick.setPointerCapture(e.pointerId);
+    stick.classList.add('dragging');
+    dragging = { id: e.pointerId, last: null };
+    moveStick(e);
+  });
+  stick.addEventListener('pointermove', e => { if (dragging && e.pointerId === dragging.id) moveStick(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => stick.addEventListener(ev, releaseStick));
+
+  function moveStick(e) {
+    const r = stick.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const max = (r.width - knob.offsetWidth) / 2;
+    const dist = Math.hypot(dx, dy);
+    if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
+    knobTo(dx, dy);
+    if (dist < DEADZONE) return;
+    const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    if (d !== dragging.last) {
+      dragging.last = d;
+      try { navigator.vibrate && navigator.vibrate(8); } catch {}
+    }
+    markOn(d);
+    turn(d);
+  }
+
+  function releaseStick() {
+    if (!dragging) return;
+    dragging = null;
+    stick.classList.remove('dragging');
+    knobTo(0, 0);
+    markOn(null);
+  }
+
+  // Teclado: mostra o toque no controle que estiver na tela
+  function flash(d) {
+    if (padType === 'dpad') {
+      const b = document.querySelector(`.dpad [data-dir="${d}"]`);
+      b.classList.add('pressed');
+      setTimeout(() => b.classList.remove('pressed'), 120);
+      return;
+    }
+    if (dragging) return;
+    const off = 30, [x, y] = DIRS[d];
+    knobTo(x * off, y * off);
+    markOn(d);
+    clearTimeout(flash.t);
+    flash.t = setTimeout(() => { knobTo(0, 0); markOn(null); }, 130);
+  }
+
+  $('swap-pad').addEventListener('click', () => setPad(padType === 'stick' ? 'dpad' : 'stick'));
+  setPad(padType);
+
+  // Deslizar o dedo no campo
+  let touchStart = null;
+  $('stage').addEventListener('pointerdown', e => { if (e.target.tagName !== 'BUTTON') touchStart = [e.clientX, e.clientY]; });
+  $('stage').addEventListener('pointermove', e => {
+    if (!touchStart) return;
+    const dx = e.clientX - touchStart[0], dy = e.clientY - touchStart[1];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+    touchStart = [e.clientX, e.clientY];
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => $('stage').addEventListener(ev, () => { touchStart = null; }));
+
+  // Pausa sozinho se a aba sair da tela
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+  /* ---------- Desenho ---------- */
+  const canvas = $('canvas');
+  const ctx = canvas.getContext('2d');
+  let px = 0;
+
+  function resize() {
+    const size = canvas.getBoundingClientRect().width;
+    if (!size) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    px = canvas.width / G;
+    if (snake) draw(state === 'over');
+  }
+  window.addEventListener('resize', resize);
+
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  function draw(dead = false) {
+    if (!px) return;
+    const c = { field: css('--field'), alt: css('--field-alt'), snake: css('--snake'), head: css('--snake-head'), food: css('--food'), bg: css('--bg') };
+    // Campo quadriculado
+    ctx.fillStyle = c.field;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = c.alt;
+    for (let y = 0; y < G; y++) for (let x = (y + 1) % 2; x < G; x += 2) {
+      // Arredonda as bordas pra não aparecer emenda entre as casas
+      const x0 = Math.round(x * px), y0 = Math.round(y * px);
+      ctx.fillRect(x0, y0, Math.round((x + 1) * px) - x0, Math.round((y + 1) * px) - y0);
+    }
+    // Comida
+    if (food) {
+      ctx.fillStyle = c.food;
+      ctx.beginPath();
+      ctx.arc((food[0] + 0.5) * px, (food[1] + 0.5) * px, px * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Cobra (do rabo pra cabeça)
+    for (let k = snake.length - 1; k >= 0; k--) {
+      const [x, y] = snake[k];
+      const pad = k === 0 ? px * 0.04 : px * 0.1;
+      ctx.fillStyle = k === 0 ? c.head : c.snake;
+      ctx.globalAlpha = dead && k !== 0 ? 0.6 : 1;
+      roundRect(x * px + pad, y * px + pad, px - pad * 2, px - pad * 2, px * 0.28);
+    }
+    ctx.globalAlpha = 1;
+    // Olhos
+    const [hx, hy] = snake[0];
+    const [dx, dy] = DIRS[dir];
+    const cx = (hx + 0.5) * px, cy = (hy + 0.5) * px;
+    ctx.fillStyle = c.bg;
+    for (const s of [-1, 1]) {
+      const ex = cx + dx * px * 0.18 + (dy ? s * px * 0.2 : 0);
+      const ey = cy + dy * px * 0.18 + (dx ? s * px * 0.2 : 0);
+      ctx.beginPath();
+      ctx.arc(ex, ey, px * (dead ? 0.06 : 0.1), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Redesenha se o tema mudar
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => snake && draw(state === 'over'));
+  new MutationObserver(() => snake && draw(state === 'over')).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-tema'] });
+</script>
+<script>
+  // Botão/opção de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.querySelectorAll('#tema-opcoes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tema === t)));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    document.querySelectorAll('#tema-opcoes button').forEach(b => b.addEventListener('click', () => apply(b.dataset.tema)));
+    apply(read());
+  })();
+</script>
+</body>
+</html>

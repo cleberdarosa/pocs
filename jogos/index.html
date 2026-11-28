@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jogos</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --border: #e2ddd2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --border: #34313b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --border: #34313b;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --border: #e2ddd2;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --border: #34313b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+  main { width: 100%; max-width: 760px; }
+  h1 { text-align: center; margin: 0 0 4px; font-size: 2.2rem; }
+  .sub { text-align: center; color: var(--muted); margin: 0 0 28px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+  }
+  .game {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  a.game:hover, a.game:focus-visible { transform: translateY(-3px); border-color: var(--accent); outline: none; }
+  .game .icon { font-size: 2.6rem; line-height: 1.1; }
+  .game h2 { margin: 6px 0 0; font-size: 1.2rem; }
+  .game p { margin: 0; color: var(--muted); font-size: 0.95rem; line-height: 1.4; }
+  .tema {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 24px;
+  }
+  .tema span { color: var(--muted); font-weight: 600; font-size: 0.9rem; }
+  .tema-seg { display: inline-flex; gap: 4px; padding: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 999px; }
+  .tema-seg button {
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .tema-seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  .tema-seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .game .modes { margin-top: 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+  .game .tag { margin-top: auto; padding-top: 10px; font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+  .game.soon { border-style: dashed; opacity: 0.6; }
+  .game.soon .tag { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Jogos 🎮</h1>
+  <p class="sub">Escolha um jogo pra começar</p>
+  <div class="tema">
+    <span>Tema</span>
+    <div class="tema-seg" id="tema-opcoes" role="group" aria-label="Tema">
+      <button data-tema="auto" aria-pressed="true">🌗 Automático</button>
+      <button data-tema="claro" aria-pressed="false">☀️ Claro</button>
+      <button data-tema="escuro" aria-pressed="false">🌙 Escuro</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<script>
+  // Para adicionar um jogo novo, é só colocar mais um item nesta lista.
+  const GAMES = [
+    {
+      name: 'Jokenpô',
+      icon: '✊✋✌️',
+      description: 'Campeonato de 10 rodadas, com rodada de ouro se terminar empatado.',
+      href: 'jokenpo/index.html',
+    },
+    {
+      name: 'Jogo da Velha',
+      icon: '❌⭕',
+      description: 'Clássico 3×3 pra 2 jogadores ou contra o computador, com placar.',
+      href: 'velha/index.html',
+    },
+    {
+      name: 'Jogo da Memória',
+      icon: '🧠🃏',
+      description: 'Ache os pares sozinho, batendo seu recorde, ou disputando com outra pessoa.',
+      href: 'memoria/index.html',
+    },
+    {
+      name: 'Batalha Naval',
+      icon: '⚓🚢',
+      description: 'Esconda sua frota e afunde a do adversário, contra o computador ou outra pessoa.',
+      href: 'batalha-naval/index.html',
+    },
+    {
+      name: 'Jogo da Forca',
+      icon: '🪢🔤',
+      description: 'Adivinhe a palavra antes de ser enforcado, sozinho por categoria ou desafiando outra pessoa.',
+      href: 'forca/index.html',
+    },
+    {
+      name: 'Damas',
+      icon: '⚫⚪',
+      description: 'Damas com regras brasileiras: captura obrigatória, lei da maioria e dama voadora.',
+      href: 'damas/index.html',
+    },
+    {
+      name: 'Resta 1',
+      icon: '🔵🕳️',
+      description: 'Pule as peças até sobrar só uma. Em dupla, ganha quem deixar menos peças.',
+      href: 'resta-1/index.html',
+    },
+    {
+      name: 'Cobrinha',
+      icon: '🐍🍎',
+      description: 'Coma e cresça sem bater. Em dupla, cada um joga uma vez e ganha quem fizer mais pontos.',
+      href: 'cobrinha/index.html',
+    },
+  ];
+
+  const grid = document.getElementById('grid');
+  GAMES.forEach(game => {
+    const card = document.createElement('a');
+    card.className = 'game';
+    card.href = game.href;
+    card.innerHTML = '<span class="icon"></span><h2></h2><p></p><span class="modes">👤 Sozinho · 👥 Em dupla</span><span class="tag">Jogar →</span>';
+    card.querySelector('.icon').textContent = game.icon;
+    card.querySelector('h2').textContent = game.name;
+    card.querySelector('p').textContent = game.description;
+    grid.appendChild(card);
+  });
+
+  // Card de "em breve"
+  const soon = document.createElement('div');
+  soon.className = 'game soon';
+  soon.innerHTML = '<span class="icon">➕</span><h2>Em breve</h2><p>Mais jogos chegando por aqui.</p><span class="tag">Aguarde</span>';
+  grid.appendChild(soon);
+</script>
+<script>
+  // Botão/opção de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.querySelectorAll('#tema-opcoes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tema === t)));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    document.querySelectorAll('#tema-opcoes button').forEach(b => b.addEventListener('click', () => apply(b.dataset.tema)));
+    apply(read());
+  })();
+</script>
+</body>
+</html>
