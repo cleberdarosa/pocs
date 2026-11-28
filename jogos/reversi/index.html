@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reversi</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --felt: #2f7a52;
+    --felt-edge: #1f5137;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --ok: #5fd08e;
+      --bad: #ff7a70;
+      --border: #34313b;
+      --felt: #22603f;
+      --felt-edge: #143522;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --felt: #22603f;
+    --felt-edge: #143522;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --felt: #2f7a52;
+    --felt-edge: #1f5137;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --felt: #22603f;
+    --felt-edge: #143522;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .back-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+  .back-link:hover { color: var(--text); }
+  .tema-btn {
+    padding: 6px 12px; font-size: 0.85rem; font-weight: 600;
+    background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 16px; }
+  button {
+    font: inherit; font-weight: 700; border: none; border-radius: 999px; padding: 12px 22px;
+    cursor: pointer; background: var(--text); color: var(--bg);
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .seg button { border-radius: 12px; background: transparent; color: var(--text); border: 2px solid var(--border); padding: 10px; }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 14px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field input:disabled { opacity: 0.6; }
+  .field input:focus { outline: none; border-color: var(--text); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+  .score { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .score > div {
+    flex: 1; max-width: 160px; min-width: 0; background: var(--card); border: 2px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; text-align: center; transition: border-color 0.2s;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .turn1 { border-color: var(--p1); }
+  .score .turn2 { border-color: var(--p2); }
+  .c1 { color: var(--p1); } .c2 { color: var(--p2); } .cg { color: var(--gold); }
+  .status { text-align: center; font-size: 1.1rem; font-weight: 700; min-height: 1.5em; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .status.end { color: var(--gold); font-size: 1.3rem; }
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 2px;
+    width: min(100%, 460px);
+    aspect-ratio: 1;
+    margin: 0 auto 14px;
+    padding: 6px;
+    background: var(--felt-edge);
+    border-radius: 12px;
+  }
+  .sq {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 3px;
+    background: var(--felt);
+    min-width: 0;
+    cursor: default;
+  }
+  .sq:disabled { opacity: 1; cursor: default; }
+  .sq.hint { cursor: pointer; }
+  .sq.hint::after { content: ""; width: 26%; height: 26%; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
+  .sq.hint:hover::after { width: 70%; height: 70%; background: rgba(255, 255, 255, 0.18); }
+  .sq.last { box-shadow: inset 0 0 0 2px var(--gold); }
+  .pc {
+    width: 82%;
+    height: 82%;
+    border-radius: 50%;
+    transition: transform 0.25s;
+  }
+  .pc.b { background: radial-gradient(circle at 35% 30%, #5a5752, #141311 70%); box-shadow: 0 2px 2px rgba(0, 0, 0, 0.5); }
+  .pc.w { background: radial-gradient(circle at 35% 30%, #ffffff, #d9d4ca 75%); box-shadow: 0 2px 2px rgba(0, 0, 0, 0.45); }
+  .pc.flip { animation: flip 0.35s ease-in-out; }
+  @keyframes flip { 50% { transform: scaleX(0.05); } }
+  @media (prefers-reduced-motion: reduce) { .pc.flip { animation: none; } }
+  .disc { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 4px; }
+  .disc.b { background: #141311; border: 1px solid #555; }
+  .disc.w { background: #f4f1ea; border: 1px solid #b9b2a5; }
+  .score .nm { font-style: normal; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Reversi ⚫⚪</h1>
+
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>contra o computador</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>no mesmo aparelho</small></button>
+      </div>
+
+      <div id="level-group">
+        <p class="group-label">Nível do computador</p>
+        <div class="seg" id="level">
+          <button data-depth="1" aria-pressed="false">Fácil</button>
+          <button data-depth="3" aria-pressed="true">Médio</button>
+          <button data-depth="5" aria-pressed="false">Difícil</button>
+        </div>
+      </div>
+      <div class="field f1">
+        <label for="name1" id="label1">Seu nome</label>
+        <input id="name1" maxlength="20" placeholder="Você" autocomplete="off">
+      </div>
+      <div class="field f2" id="field2" hidden>
+        <label for="name2">Jogador 2</label>
+        <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+      </div>
+
+      <p class="rules">
+        As pretas começam. Coloque uma peça cercando as do adversário numa linha (reta ou diagonal):
+        todas as cercadas viram pra sua cor. Sem jogada, passa a vez. Ganha quem tiver mais peças no fim.
+      </p>
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game">
+    <div class="score">
+      <div id="box1"><span id="c1">2</span><small><i class="disc b"></i><em class="nm" id="n1"></em></small></div>
+      <div id="box2"><span id="c2">2</span><small><i class="disc w"></i><em class="nm" id="n2"></em></small></div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="board" id="board"></div>
+    <div class="controls">
+      <button id="again" hidden>Nova partida</button>
+      <button id="quit" class="secondary">Abandonar</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+  }
+  function setStatus(text, end = false) {
+    const s = $('status'); if (!s) return;
+    s.textContent = text; s.classList.toggle('end', end);
+  }
+  // Nomes dos dois jogadores a partir dos campos name1/name2
+  function readNames(duo, def1 = 'Você', def2 = 'Computador') {
+    let a = ($('name1') && $('name1').value.trim()) || (duo ? 'Jogador 1' : def1);
+    let b = duo ? (($('name2') && $('name2').value.trim()) || 'Jogador 2') : def2;
+    if (a === b) { a += ' (1)'; b += ' (2)'; }
+    return { 1: a, 2: b };
+  }
+  // Confirmação de "Abandonar" dentro da página (toque duas vezes)
+  function armQuit(btn, onQuit) {
+    let armed = false, t;
+    const reset = () => { armed = false; clearTimeout(t); btn.textContent = btn.dataset.label || 'Abandonar'; };
+    btn.addEventListener('click', () => {
+      if (btn.dataset.free === '1' || armed) { reset(); onQuit(); return; }
+      armed = true; btn.textContent = 'Toque de novo pra abandonar';
+      t = setTimeout(reset, 3000);
+    });
+    return reset;
+  }
+  // Recorde guardado só neste navegador
+  function readBest(key) { try { const v = localStorage.getItem(key); return v === null ? null : JSON.parse(v); } catch { return null; } }
+  function saveBest(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+
+
+  const N = 8;
+  const DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+  // Peso de cada casa: cantos valem muito, casas ao lado dos cantos são perigosas
+  const WEIGHT = [
+    120, -20, 20,  5,  5, 20, -20, 120,
+    -20, -40, -5, -5, -5, -5, -40, -20,
+     20,  -5, 15,  3,  3, 15,  -5,  20,
+      5,  -5,  3,  3,  3,  3,  -5,   5,
+      5,  -5,  3,  3,  3,  3,  -5,   5,
+     20,  -5, 15,  3,  3, 15,  -5,  20,
+    -20, -40, -5, -5, -5, -5, -40, -20,
+    120, -20, 20,  5,  5, 20, -20, 120,
+  ];
+  let vsCpu = true, depth = 3, names, board, turn, over, busy, last, resetQuit;
+
+  segmented($('mode'), b => {
+    vsCpu = b.dataset.mode === 'solo';
+    $('level-group').hidden = !vsCpu;
+    $('field2').hidden = vsCpu;
+    $('label1').textContent = vsCpu ? 'Seu nome' : 'Jogador 1';
+  });
+  segmented($('level'), b => { depth = Number(b.dataset.depth); });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') (id === 'name1' && !vsCpu) ? $('name2').focus() : $('start').click();
+  }));
+
+  const squares = [];
+  for (let i = 0; i < N * N; i++) {
+    const sq = document.createElement('button');
+    sq.className = 'sq';
+    sq.addEventListener('click', () => humanPlay(i));
+    $('board').appendChild(sq);
+    squares.push(sq);
+  }
+
+  $('start').addEventListener('click', () => {
+    names = readNames(!vsCpu);
+    $('n1').textContent = names[1];
+    $('n2').textContent = names[2];
+    newGame();
+    show('screen-game');
+  });
+
+  function newGame() {
+    board = Array(N * N).fill(0);
+    board[27] = board[36] = 2; // brancas
+    board[28] = board[35] = 1; // pretas
+    turn = 1; over = false; busy = false; last = null;
+    $('again').hidden = true;
+    $('quit').dataset.free = '0';
+    resetQuit();
+    render([]);
+    nextTurn(false);
+  }
+
+  // Peças viradas jogando p na casa i (lista vazia = jogada inválida)
+  function flips(b, i, p) {
+    if (b[i]) return [];
+    const r = Math.floor(i / N), c = i % N, out = [];
+    for (const [dr, dc] of DIRS) {
+      const line = [];
+      let rr = r + dr, cc = c + dc;
+      while (rr >= 0 && rr < N && cc >= 0 && cc < N && b[rr * N + cc] === 3 - p) { line.push(rr * N + cc); rr += dr; cc += dc; }
+      if (line.length && rr >= 0 && rr < N && cc >= 0 && cc < N && b[rr * N + cc] === p) out.push(...line);
+    }
+    return out;
+  }
+  const movesOf = (b, p) => { const m = []; for (let i = 0; i < N * N; i++) if (flips(b, i, p).length) m.push(i); return m; };
+
+  function nextTurn(passed) {
+    const mine = movesOf(board, turn);
+    if (!mine.length) {
+      if (!movesOf(board, 3 - turn).length) return finish();
+      const who = vsCpu ? (turn === 1 ? 'Você não tem' : 'O computador não tem') : `${names[turn]} não tem`;
+      turn = 3 - turn;
+      render([]);
+      setStatus(`${who} jogada e passou a vez.`);
+      return setTimeout(() => nextTurn(true), 1300);
+    }
+    const cpu = vsCpu && turn === 2;
+    render(cpu ? [] : mine);
+    if (!passed) setStatus(cpu ? 'Computador está pensando...' : (vsCpu ? 'Sua vez' : `Vez de ${names[turn]}`));
+    else setTimeout(() => setStatus(cpu ? 'Computador está pensando...' : (vsCpu ? 'Sua vez' : `Vez de ${names[turn]}`)), 0);
+    if (cpu) {
+      busy = true;
+      setTimeout(() => { if (over) return; const i = cpuMove(); busy = false; play(i); }, 450);
+    }
+  }
+
+  function humanPlay(i) {
+    if (over || busy || (vsCpu && turn === 2)) return;
+    if (!flips(board, i, turn).length) return;
+    play(i);
+  }
+
+  function play(i) {
+    const f = flips(board, i, turn);
+    board[i] = turn;
+    f.forEach(k => board[k] = turn);
+    last = i;
+    turn = 3 - turn;
+    render([], f);
+    nextTurn(false);
+  }
+
+  function render(hints, flipped = []) {
+    squares.forEach((sq, i) => {
+      sq.className = 'sq' + (hints.includes(i) ? ' hint' : '') + (i === last ? ' last' : '');
+      sq.disabled = !hints.includes(i);
+      const v = board[i];
+      sq.innerHTML = v ? `<span class="pc ${v === 1 ? 'b' : 'w'}${flipped.includes(i) ? ' flip' : ''}"></span>` : '';
+      sq.setAttribute('aria-label', v ? (v === 1 ? 'Preta' : 'Branca') : (hints.includes(i) ? 'Jogada possível' : 'Vazia'));
+    });
+    $('c1').textContent = board.filter(v => v === 1).length;
+    $('c2').textContent = board.filter(v => v === 2).length;
+    $('box1').className = !over && turn === 1 ? 'turn1' : '';
+    $('box2').className = !over && turn === 2 ? 'turn2' : '';
+  }
+
+  function finish() {
+    over = true;
+    render([]);
+    const a = board.filter(v => v === 1).length, b = board.filter(v => v === 2).length;
+    if (a === b) setStatus(`Empate! ${a} a ${b}.`, true);
+    else {
+      const w = a > b ? 1 : 2;
+      const txt = vsCpu ? (w === 1 ? 'Você venceu!' : 'O computador venceu!') : `${names[w]} venceu!`;
+      setStatus(`${txt} ${Math.max(a, b)} a ${Math.min(a, b)} 🎉`, true);
+    }
+    $('again').hidden = false;
+    $('quit').dataset.free = '1';
+    $('quit').textContent = 'Trocar modo';
+    $('again').focus();
+  }
+
+  /* ---------- Computador ---------- */
+  function evaluate(b, p) {
+    let s = 0;
+    for (let i = 0; i < N * N; i++) if (b[i] === p) s += WEIGHT[i]; else if (b[i] === 3 - p) s -= WEIGHT[i];
+    s += 4 * (movesOf(b, p).length - movesOf(b, 3 - p).length); // ter mais opções é bom
+    return s;
+  }
+  function negamax(b, d, p, alpha, beta) {
+    const ms = movesOf(b, p);
+    if (d === 0) return evaluate(b, p);
+    if (!ms.length) {
+      if (!movesOf(b, 3 - p).length) {
+        const diff = b.filter(v => v === p).length - b.filter(v => v === 3 - p).length;
+        return diff * 1000;
+      }
+      return -negamax(b, d - 1, 3 - p, -beta, -alpha);
+    }
+    let best = -Infinity;
+    for (const i of ms) {
+      const nb = b.slice(); const f = flips(nb, i, p); nb[i] = p; f.forEach(k => nb[k] = p);
+      const v = -negamax(nb, d - 1, 3 - p, -beta, -alpha);
+      if (v > best) best = v;
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+  function cpuMove() {
+    let best = -Infinity, choice = null;
+    for (const i of movesOf(board, 2)) {
+      const nb = board.slice(); const f = flips(nb, i, 2); nb[i] = 2; f.forEach(k => nb[k] = 2);
+      const v = -negamax(nb, depth - 1, 1, -Infinity, Infinity) + Math.random() * (depth === 1 ? 30 : 2);
+      if (v > best) { best = v; choice = i; }
+    }
+    return choice;
+  }
+
+  $('again').addEventListener('click', newGame);
+  resetQuit = armQuit($('quit'), () => { over = true; show('screen-setup'); });
+</script>
+<script>
+  // Botão de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.dispatchEvent(new CustomEvent('tema'));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    apply(read());
+  })();
+</script>
+</body>
+</html>
