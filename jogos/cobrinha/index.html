@@ -18,6 +18,11 @@
     --snake: #2e8a52;
     --snake-head: #1d6b3c;
     --food: #e0452f;
+    --pad-body: #e7e2d8;
+    --pad-key: #34323a;
+    --pad-key-edge: #1c1b20;
+    --pad-arrow: #b4b0b9;
+    --pad-action: #d9433b;
     --border: #e2ddd2;
   }
   @media (prefers-color-scheme: dark) {
@@ -34,6 +39,11 @@
       --snake: #5fd08e;
       --snake-head: #9be8b8;
       --food: #ff6a4d;
+      --pad-body: #2a2830;
+      --pad-key: #4a4752;
+      --pad-key-edge: #19181d;
+      --pad-arrow: #d6d2dc;
+      --pad-action: #e5574a;
       --border: #34313b;
       color-scheme: dark;
     }
@@ -51,6 +61,11 @@
     --snake: #5fd08e;
     --snake-head: #9be8b8;
     --food: #ff6a4d;
+    --pad-body: #2a2830;
+    --pad-key: #4a4752;
+    --pad-key-edge: #19181d;
+    --pad-arrow: #d6d2dc;
+    --pad-action: #e5574a;
     --border: #34313b;
     color-scheme: dark;
   }
@@ -192,29 +207,89 @@
   .overlay h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
   .overlay p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 
-  /* Direcional */
-  .pad {
+  /* Controle estilo videogame: direcional em cruz + botão de ação */
+  .gamepad {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: min(100%, 440px);
+    margin: 0 auto 10px;
+    padding: 18px 26px;
+    background: var(--pad-body);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dpad {
+    --u: 50px;
     display: grid;
-    grid-template-columns: repeat(3, 64px);
-    grid-template-rows: repeat(2, 56px);
-    gap: 8px;
+    grid-template-columns: repeat(3, var(--u));
+    grid-template-rows: repeat(3, var(--u));
+    filter: drop-shadow(0 4px 0 var(--pad-key-edge));
+  }
+  .dpad button {
+    position: relative;
+    display: flex;
+    align-items: center;
     justify-content: center;
-    margin: 0 auto 16px;
-  }
-  .pad button {
     padding: 0;
-    border-radius: 14px;
-    background: var(--card);
-    color: var(--text);
-    border: 2px solid var(--border);
-    font-size: 1.4rem;
-    touch-action: manipulation;
+    border: none;
+    border-radius: 0;
+    background: var(--pad-key);
+    color: var(--pad-arrow);
+    touch-action: none;
+    transition: transform 0.06s, background 0.06s, color 0.06s;
   }
-  .pad button:active { background: color-mix(in srgb, var(--snake) 25%, var(--card)); }
-  .pad .up { grid-column: 2; grid-row: 1; }
-  .pad .left { grid-column: 1; grid-row: 2; }
-  .pad .down { grid-column: 2; grid-row: 2; }
-  .pad .right { grid-column: 3; grid-row: 2; }
+  .dpad button::before { content: ""; width: 0; height: 0; border: 9px solid transparent; }
+  .dpad .up { grid-area: 1 / 2; border-radius: 9px 9px 0 0; }
+  .dpad .down { grid-area: 3 / 2; border-radius: 0 0 9px 9px; }
+  .dpad .left { grid-area: 2 / 1; border-radius: 9px 0 0 9px; }
+  .dpad .right { grid-area: 2 / 3; border-radius: 0 9px 9px 0; }
+  .dpad .up::before { border-bottom: 13px solid currentColor; border-top-width: 0; margin-top: -6px; }
+  .dpad .down::before { border-top: 13px solid currentColor; border-bottom-width: 0; margin-bottom: -6px; }
+  .dpad .left::before { border-right: 13px solid currentColor; border-left-width: 0; margin-left: -6px; }
+  .dpad .right::before { border-left: 13px solid currentColor; border-right-width: 0; margin-right: -6px; }
+  .dpad .hub {
+    grid-area: 2 / 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--pad-key);
+  }
+  .dpad .hub::after {
+    content: "";
+    width: 42%;
+    height: 42%;
+    border-radius: 50%;
+    background: color-mix(in srgb, #000000 22%, var(--pad-key));
+    box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+  }
+  .dpad button.pressed { background: color-mix(in srgb, #000000 25%, var(--pad-key)); color: var(--snake); }
+  .dpad .up.pressed { transform: translateY(3px); }
+  .dpad .down.pressed { transform: translateY(-1px) scaleY(0.97); }
+  .dpad .left.pressed { transform: translateX(3px); }
+  .dpad .right.pressed { transform: translateX(-3px); }
+  .dpad button:focus-visible { outline-offset: -3px; }
+
+  .action { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .action button {
+    width: 68px;
+    height: 68px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--pad-action);
+    color: #ffffff;
+    font-size: 1.3rem;
+    letter-spacing: -2px;
+    box-shadow: 0 5px 0 color-mix(in srgb, #000000 38%, var(--pad-action));
+    touch-action: manipulation;
+    transition: transform 0.06s, box-shadow 0.06s;
+  }
+  .action button:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, #000000 38%, var(--pad-action)); }
+  .action small { color: var(--muted); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  @media (prefers-reduced-motion: reduce) { .dpad button, .action button { transition: none; } }
   .keys-hint { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0 0 14px; }
 
   /* Passe o aparelho / resultado */
@@ -295,16 +370,22 @@
       </div>
     </div>
 
-    <div class="pad" aria-label="Direcional">
-      <button class="up" data-dir="up" aria-label="Cima">▲</button>
-      <button class="left" data-dir="left" aria-label="Esquerda">◀</button>
-      <button class="down" data-dir="down" aria-label="Baixo">▼</button>
-      <button class="right" data-dir="right" aria-label="Direita">▶</button>
+    <div class="gamepad">
+      <div class="dpad" role="group" aria-label="Direcional">
+        <button class="up" data-dir="up" aria-label="Cima"></button>
+        <button class="left" data-dir="left" aria-label="Esquerda"></button>
+        <span class="hub"></span>
+        <button class="right" data-dir="right" aria-label="Direita"></button>
+        <button class="down" data-dir="down" aria-label="Baixo"></button>
+      </div>
+      <div class="action">
+        <button id="pause" aria-label="Pausar">❚❚</button>
+        <small id="pause-label">Pausar</small>
+      </div>
     </div>
     <p class="keys-hint">Teclado: setas ou WASD · Espaço pausa</p>
 
     <div class="controls">
-      <button id="pause" class="secondary">⏸ Pausar</button>
       <button id="to-setup" class="secondary">Trocar modo</button>
     </div>
   </section>
@@ -429,7 +510,10 @@
   function updateHud() {
     $('points').textContent = points;
     $('size').textContent = snake.length;
-    $('pause').textContent = state === 'paused' ? '▶ Continuar' : '⏸ Pausar';
+    const paused = state === 'paused';
+    $('pause').textContent = paused ? '▶\uFE0E' : '❚❚';
+    $('pause').setAttribute('aria-label', paused ? 'Continuar' : 'Pausar');
+    $('pause-label').textContent = paused ? 'Continuar' : 'Pausar';
     $('pause').disabled = state === 'ready' || state === 'over';
   }
 
@@ -546,16 +630,28 @@
   };
   document.addEventListener('keydown', e => {
     if (!$('screen-game').classList.contains('active') || e.target.tagName === 'INPUT') return;
-    if (KEYS[e.key]) { e.preventDefault(); turn(KEYS[e.key]); return; }
+    if (KEYS[e.key]) { e.preventDefault(); flash(KEYS[e.key]); turn(KEYS[e.key]); return; }
     if (e.key === ' ') {
       e.preventDefault();
       if (state === 'running') pause();
       else if (state === 'paused' || state === 'ready') run();
     }
   });
-  document.querySelectorAll('.pad button').forEach(b => {
-    b.addEventListener('pointerdown', e => { e.preventDefault(); turn(b.dataset.dir); });
+  // Direcional: afunda enquanto o dedo está em cima, e acende quando usa o teclado
+  document.querySelectorAll('.dpad button').forEach(b => {
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      b.classList.add('pressed');
+      try { navigator.vibrate && navigator.vibrate(8); } catch {}
+      turn(b.dataset.dir);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => b.classList.remove('pressed')));
   });
+  function flash(d) {
+    const b = document.querySelector(`.dpad [data-dir="${d}"]`);
+    b.classList.add('pressed');
+    setTimeout(() => b.classList.remove('pressed'), 120);
+  }
 
   // Deslizar o dedo no campo
   let touchStart = null;
