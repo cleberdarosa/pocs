@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pingue-pongue</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --court: #1f6e5a;
+    --court-line: rgba(255,255,255,0.75);
+    --ball: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --ok: #5fd08e;
+      --bad: #ff7a70;
+      --border: #34313b;
+      --court: #164e40;
+      --court-line: rgba(255,255,255,0.6);
+      --ball: #f4f1ea;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --court: #164e40;
+    --court-line: rgba(255,255,255,0.6);
+    --ball: #f4f1ea;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --court: #1f6e5a;
+    --court-line: rgba(255,255,255,0.75);
+    --ball: #ffffff;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --court: #164e40;
+    --court-line: rgba(255,255,255,0.6);
+    --ball: #f4f1ea;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .back-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+  .back-link:hover { color: var(--text); }
+  .tema-btn {
+    padding: 6px 12px; font-size: 0.85rem; font-weight: 600;
+    background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 16px; }
+  button {
+    font: inherit; font-weight: 700; border: none; border-radius: 999px; padding: 12px 22px;
+    cursor: pointer; background: var(--text); color: var(--bg);
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .seg button { border-radius: 12px; background: transparent; color: var(--text); border: 2px solid var(--border); padding: 10px; }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 14px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field input:disabled { opacity: 0.6; }
+  .field input:focus { outline: none; border-color: var(--text); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+  .score { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .score > div {
+    flex: 1; max-width: 160px; min-width: 0; background: var(--card); border: 2px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; text-align: center; transition: border-color 0.2s;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .turn1 { border-color: var(--p1); }
+  .score .turn2 { border-color: var(--p2); }
+  .c1 { color: var(--p1); } .c2 { color: var(--p2); } .cg { color: var(--gold); }
+  .status { text-align: center; font-size: 1.1rem; font-weight: 700; min-height: 1.5em; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .status.end { color: var(--gold); font-size: 1.3rem; }
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+
+  .stage { position: relative; width: min(100%, 420px); margin: 0 auto 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100%; aspect-ratio: 3 / 4; border-radius: 16px; }
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; padding: 16px; text-align: center; border-radius: 16px;
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+  }
+  .overlay h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
+  .overlay p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+  .score .nm { font-style: normal; }
+  .hint { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Pingue-pongue 🏓</h1>
+
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>contra o computador</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>cada um na sua metade da tela</small></button>
+      </div>
+
+      <div id="level-group">
+        <p class="group-label">Nível do computador</p>
+        <div class="seg" id="level">
+          <button data-level="0" aria-pressed="false">Fácil</button>
+          <button data-level="1" aria-pressed="true">Médio</button>
+          <button data-level="2" aria-pressed="false">Difícil</button>
+        </div>
+      </div>
+      <div class="field f1">
+        <label for="name1" id="label1">Seu nome</label>
+        <input id="name1" maxlength="20" placeholder="Você" autocomplete="off">
+      </div>
+      <div class="field f2" id="field2" hidden>
+        <label for="name2">Jogador 2</label>
+        <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+      </div>
+
+      <p class="rules">
+        Rebata a bola sem deixar passar. A bola acelera a cada batida, e o ângulo depende de onde ela pega na raquete.
+        Quem fizer 7 pontos vence.
+      </p>
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game">
+    <div class="score">
+      <div><span class="c2" id="s2">0</span><small><em class="nm" id="n2"></em> ⬆</small></div>
+      <div><span class="c1" id="s1">0</span><small><em class="nm" id="n1"></em> ⬇</small></div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="canvas" aria-label="Mesa de pingue-pongue"></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="ov-title">Pronto?</h2>
+        <p id="ov-text"></p>
+        <button id="ov-btn">Começar</button>
+      </div>
+    </div>
+    <p class="hint" id="hint"></p>
+    <div class="controls">
+      <button id="pause" class="secondary">❚❚ Pausar</button>
+      <button id="to-setup" class="secondary">Trocar modo</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+  }
+  function setStatus(text, end = false) {
+    const s = $('status'); if (!s) return;
+    s.textContent = text; s.classList.toggle('end', end);
+  }
+  // Nomes dos dois jogadores a partir dos campos name1/name2
+  function readNames(duo, def1 = 'Você', def2 = 'Computador') {
+    let a = ($('name1') && $('name1').value.trim()) || (duo ? 'Jogador 1' : def1);
+    let b = duo ? (($('name2') && $('name2').value.trim()) || 'Jogador 2') : def2;
+    if (a === b) { a += ' (1)'; b += ' (2)'; }
+    return { 1: a, 2: b };
+  }
+  // Confirmação de "Abandonar" dentro da página (toque duas vezes)
+  function armQuit(btn, onQuit) {
+    let armed = false, t;
+    const reset = () => { armed = false; clearTimeout(t); btn.textContent = btn.dataset.label || 'Abandonar'; };
+    btn.addEventListener('click', () => {
+      if (btn.dataset.free === '1' || armed) { reset(); onQuit(); return; }
+      armed = true; btn.textContent = 'Toque de novo pra abandonar';
+      t = setTimeout(reset, 3000);
+    });
+    return reset;
+  }
+  // Recorde guardado só neste navegador
+  function readBest(key) { try { const v = localStorage.getItem(key); return v === null ? null : JSON.parse(v); } catch { return null; } }
+  function saveBest(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+
+
+  const W = 300, H = 400, PW = 62, PH = 10, R = 6, GOAL = 7;
+  // Calibrado por simulação contra um bom jogador: fácil perde com folga, médio fica parelho, difícil ganha
+  const CPU = [ { speed: 175, error: 26 }, { speed: 215, error: 22 }, { speed: 270, error: 20 } ];
+  let vsCpu = true, lvl = 1, names, score, state = 'ready', last = 0, serveTimer = null;
+  const paddles = { 1: { x: W / 2, target: W / 2, key: 0 }, 2: { x: W / 2, target: W / 2, key: 0 } };
+  const ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, speed: 0 };
+  let cpuAim = W / 2;
+
+  segmented($('mode'), b => {
+    vsCpu = b.dataset.mode === 'solo';
+    $('level-group').hidden = !vsCpu;
+    $('field2').hidden = vsCpu;
+    $('label1').textContent = vsCpu ? 'Seu nome' : 'Jogador 1 (embaixo)';
+  });
+  segmented($('level'), b => { lvl = Number(b.dataset.level); });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') (id === 'name1' && !vsCpu) ? $('name2').focus() : $('start').click();
+  }));
+
+  $('start').addEventListener('click', () => {
+    names = readNames(!vsCpu);
+    $('n1').textContent = names[1];
+    $('n2').textContent = names[2];
+    $('hint').textContent = vsCpu
+      ? 'Arraste o dedo no campo pra mover sua raquete (embaixo). Teclado: A/D ou ← →.'
+      : 'Cada um arrasta o dedo na sua metade da tela. Teclado: A/D embaixo, ← → em cima.';
+    newMatch();
+    show('screen-game');
+    resize();
+  });
+
+  function newMatch() {
+    score = { 1: 0, 2: 0 };
+    updateScore();
+    paddles[1].x = paddles[1].target = paddles[2].x = paddles[2].target = W / 2;
+    resetBall(Math.random() < 0.5 ? 1 : 2);
+    state = 'ready';
+    overlay('Pronto?', `Primeiro a fazer ${GOAL} pontos vence.`, 'Começar');
+    draw();
+  }
+
+  function updateScore() { $('s1').textContent = score[1]; $('s2').textContent = score[2]; }
+
+  // Bola no centro, saindo na direção de "towards"
+  function resetBall(towards) {
+    ball.x = W / 2; ball.y = H / 2;
+    ball.speed = 210;
+    const angle = (Math.random() * 0.8 - 0.4);
+    ball.vx = Math.sin(angle);
+    ball.vy = Math.cos(angle) * (towards === 1 ? 1 : -1);
+    if (vsCpu && ball.vy < 0) planCpu();
+  }
+
+  function overlay(t, p, btn) {
+    $('ov-title').textContent = t; $('ov-text').textContent = p; $('ov-btn').textContent = btn;
+    $('overlay').hidden = false;
+    $('pause').disabled = state !== 'running' && state !== 'paused';
+  }
+
+  function run() {
+    state = 'running';
+    $('overlay').hidden = true;
+    $('pause').disabled = false;
+    $('pause').textContent = '❚❚ Pausar';
+    last = performance.now();
+    requestAnimationFrame(loop);
+  }
+  function pause() {
+    if (state !== 'running') return;
+    state = 'paused';
+    $('pause').textContent = '▶ Continuar';
+    overlay('Pausado', '', 'Continuar');
+    $('pause').disabled = false;
+  }
+  $('ov-btn').addEventListener('click', () => {
+    if (state === 'over') { newMatch(); return run(); }
+    run();
+  });
+  $('pause').addEventListener('click', () => state === 'paused' ? run() : pause());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  $('to-setup').addEventListener('click', () => { state = 'ready'; clearTimeout(serveTimer); show('screen-setup'); });
+
+  /* ---------- Física ---------- */
+  function loop(now) {
+    if (state !== 'running') return;
+    const dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    step(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  const clampX = x => Math.max(PW / 2, Math.min(W - PW / 2, x));
+
+  function step(dt) {
+    // Raquetes: teclado empurra o alvo; a raquete corre até o alvo
+    for (const pn of [1, 2]) {
+      const p = paddles[pn];
+      if (p.key) p.target = clampX(p.x + p.key * 420 * dt);
+    }
+    if (vsCpu) {
+      const c = CPU[lvl];
+      // só persegue quando a bola vem na direção dele
+      const goal = ball.vy < 0 ? cpuAim : W / 2;
+      const d = goal - paddles[2].x;
+      paddles[2].target = clampX(paddles[2].x + Math.sign(d) * Math.min(Math.abs(d), c.speed * dt));
+    }
+    for (const pn of [1, 2]) {
+      const p = paddles[pn];
+      const d = p.target - p.x;
+      p.x = clampX(p.x + Math.sign(d) * Math.min(Math.abs(d), 900 * dt));
+    }
+
+    // Bola
+    const steps = 3; // passos menores pra não atravessar a raquete
+    for (let s = 0; s < steps; s++) {
+      ball.x += ball.vx * ball.speed * dt / steps;
+      ball.y += ball.vy * ball.speed * dt / steps;
+      if (ball.x < R) { ball.x = R; ball.vx = Math.abs(ball.vx); }
+      if (ball.x > W - R) { ball.x = W - R; ball.vx = -Math.abs(ball.vx); }
+      const y1 = H - 24, y2 = 24;
+      if (ball.vy > 0 && ball.y + R >= y1 && ball.y + R <= y1 + PH + 6 && Math.abs(ball.x - paddles[1].x) <= PW / 2 + R) hit(1);
+      if (ball.vy < 0 && ball.y - R <= y2 && ball.y - R >= y2 - PH - 6 && Math.abs(ball.x - paddles[2].x) <= PW / 2 + R) hit(2);
+      if (ball.y > H + R) return point(2);
+      if (ball.y < -R) return point(1);
+    }
+  }
+
+  function hit(pn) {
+    const off = Math.max(-1, Math.min(1, (ball.x - paddles[pn].x) / (PW / 2)));
+    const angle = off * 1.0; // até ~57°
+    ball.vx = Math.sin(angle);
+    ball.vy = Math.cos(angle) * (pn === 1 ? -1 : 1);
+    ball.speed = Math.min(560, ball.speed * 1.07);
+    try { navigator.vibrate && navigator.vibrate(6); } catch {}
+    if (vsCpu && pn === 1) planCpu();
+  }
+
+  // Computador calcula onde a bola vai chegar (com as tabelas nas paredes) e erra um pouco
+  function planCpu() {
+    let x = ball.x, y = ball.y, vx = ball.vx, vy = ball.vy;
+    const t = (y - 24) / -vy;
+    x += vx * t;
+    // reflete nas paredes
+    const span = W - 2 * R;
+    x = ((x - R) % (2 * span) + 2 * span) % (2 * span);
+    x = x > span ? 2 * span - x : x;
+    cpuAim = R + x + (Math.random() * 2 - 1) * CPU[lvl].error * 2;
+  }
+
+  function point(pn) {
+    score[pn]++;
+    updateScore();
+    if (score[pn] >= GOAL) {
+      state = 'over';
+      draw();
+      const txt = vsCpu ? (pn === 1 ? 'Você venceu! 🏆' : 'O computador venceu!') : `${names[pn]} venceu! 🏆`;
+      overlay(txt, `${score[1]} a ${score[2]}`, 'Jogar de novo');
+      $('pause').disabled = true;
+      return;
+    }
+    state = 'serve';
+    resetBall(3 - pn); // saca na direção de quem levou o ponto
+    draw();
+    serveTimer = setTimeout(() => { if (state === 'serve') run(); }, 900);
+  }
+
+  /* ---------- Controles ---------- */
+  const canvas = $('canvas');
+  const toField = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+  const owner = {};
+  function steer(e) {
+    const f = toField(e);
+    const pn = owner[e.pointerId] || (vsCpu ? 1 : (f.y > H / 2 ? 1 : 2));
+    owner[e.pointerId] = pn;
+    paddles[pn].target = clampX(f.x);
+    // fora do jogo rodando (saque, pausa, antes de começar) a raquete acompanha o dedo direto
+    if (state !== 'running') { paddles[pn].x = paddles[pn].target; draw(); }
+  }
+  canvas.addEventListener('pointerdown', e => { e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch {} delete owner[e.pointerId]; steer(e); if (state === 'ready') run(); });
+  canvas.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') steer(e); });
+  ['pointerup', 'pointercancel'].forEach(ev => canvas.addEventListener(ev, e => { delete owner[e.pointerId]; }));
+
+  const KEYS = { a: [1, -1], A: [1, -1], d: [1, 1], D: [1, 1], ArrowLeft: [vsCpu ? 1 : 2, -1], ArrowRight: [vsCpu ? 1 : 2, 1] };
+  document.addEventListener('keydown', e => {
+    if (!$('screen-game').classList.contains('active')) return;
+    if (e.key === ' ') { e.preventDefault(); state === 'running' ? pause() : (state === 'paused' || state === 'ready') && run(); return; }
+    const k = e.key === 'ArrowLeft' || e.key === 'ArrowRight' ? [vsCpu ? 1 : 2, e.key === 'ArrowLeft' ? -1 : 1] : KEYS[e.key];
+    if (k) { e.preventDefault(); paddles[k[0]].key = k[1]; }
+  });
+  document.addEventListener('keyup', e => {
+    const k = e.key === 'ArrowLeft' || e.key === 'ArrowRight' ? [vsCpu ? 1 : 2] : KEYS[e.key];
+    if (k) paddles[k[0]].key = 0;
+  });
+
+  /* ---------- Desenho ---------- */
+  const ctx = canvas.getContext('2d');
+  let scale = 1;
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    if (!r.width) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.width * 4 / 3 * dpr);
+    scale = canvas.width / W;
+    draw();
+  }
+  window.addEventListener('resize', resize);
+  document.addEventListener('tema', () => draw());
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  function draw() {
+    if (!score) return;
+    const c = { court: css('--court'), line: css('--court-line'), p1: css('--p1'), p2: css('--p2'), ball: css('--ball') };
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.fillStyle = c.court;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = c.line;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(4, 4, W - 8, H - 8);
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.moveTo(4, H / 2); ctx.lineTo(W - 4, H / 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(W / 2, 4); ctx.lineTo(W / 2, H - 4); ctx.globalAlpha = 0.35; ctx.stroke(); ctx.globalAlpha = 1;
+    // raquetes
+    const pad = (x, y, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(x - PW / 2, y, PW, PH, 5); ctx.fill(); };
+    pad(paddles[1].x, H - 24, c.p1);
+    pad(paddles[2].x, 24 - PH, c.p2);
+    // bola
+    ctx.fillStyle = c.ball;
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, R, 0, Math.PI * 2); ctx.fill();
+  }
+</script>
+<script>
+  // Botão de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.dispatchEvent(new CustomEvent('tema'));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    apply(read());
+  })();
+</script>
+</body>
+</html>
