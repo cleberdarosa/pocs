@@ -222,56 +222,61 @@
     user-select: none;
     -webkit-user-select: none;
   }
-  .dpad {
-    --u: 50px;
-    display: grid;
-    grid-template-columns: repeat(3, var(--u));
-    grid-template-rows: repeat(3, var(--u));
-    filter: drop-shadow(0 4px 0 var(--pad-key-edge));
-  }
-  .dpad button {
+  .stick {
+    --size: 150px;
+    --knob: 66px;
     position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: var(--pad-key);
-    color: var(--pad-arrow);
-    touch-action: none;
-    transition: transform 0.06s, background 0.06s, color 0.06s;
-  }
-  .dpad button::before { content: ""; width: 0; height: 0; border: 9px solid transparent; }
-  .dpad .up { grid-area: 1 / 2; border-radius: 9px 9px 0 0; }
-  .dpad .down { grid-area: 3 / 2; border-radius: 0 0 9px 9px; }
-  .dpad .left { grid-area: 2 / 1; border-radius: 9px 0 0 9px; }
-  .dpad .right { grid-area: 2 / 3; border-radius: 0 9px 9px 0; }
-  .dpad .up::before { border-bottom: 13px solid currentColor; border-top-width: 0; margin-top: -6px; }
-  .dpad .down::before { border-top: 13px solid currentColor; border-bottom-width: 0; margin-bottom: -6px; }
-  .dpad .left::before { border-right: 13px solid currentColor; border-left-width: 0; margin-left: -6px; }
-  .dpad .right::before { border-left: 13px solid currentColor; border-right-width: 0; margin-right: -6px; }
-  .dpad .hub {
-    grid-area: 2 / 2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--pad-key);
-  }
-  .dpad .hub::after {
-    content: "";
-    width: 42%;
-    height: 42%;
+    width: var(--size);
+    height: var(--size);
+    flex: none;
     border-radius: 50%;
-    background: color-mix(in srgb, #000000 22%, var(--pad-key));
-    box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+    background: radial-gradient(circle at 50% 50%, color-mix(in srgb, #000000 18%, var(--pad-key)) 0 55%, var(--pad-key) 56%);
+    box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.45), 0 3px 0 var(--pad-key-edge);
+    touch-action: none;
+    cursor: grab;
   }
-  .dpad button.pressed { background: color-mix(in srgb, #000000 25%, var(--pad-key)); color: var(--snake); }
-  .dpad .up.pressed { transform: translateY(3px); }
-  .dpad .down.pressed { transform: translateY(-1px) scaleY(0.97); }
-  .dpad .left.pressed { transform: translateX(3px); }
-  .dpad .right.pressed { transform: translateX(-3px); }
-  .dpad button:focus-visible { outline-offset: -3px; }
+  .stick:active { cursor: grabbing; }
+  .stick:focus-visible { outline: 3px solid var(--p1); outline-offset: 4px; }
+  /* Marquinhas das 4 direções */
+  .stick .mark {
+    position: absolute;
+    width: 0;
+    height: 0;
+    border: 6px solid transparent;
+    opacity: 0.55;
+    transition: opacity 0.1s;
+  }
+  .stick .mark.up { top: 7px; left: calc(50% - 6px); border-bottom: 8px solid var(--pad-arrow); border-top-width: 0; }
+  .stick .mark.down { bottom: 7px; left: calc(50% - 6px); border-top: 8px solid var(--pad-arrow); border-bottom-width: 0; }
+  .stick .mark.left { left: 7px; top: calc(50% - 6px); border-right: 8px solid var(--pad-arrow); border-left-width: 0; }
+  .stick .mark.right { right: 7px; top: calc(50% - 6px); border-left: 8px solid var(--pad-arrow); border-right-width: 0; }
+  .stick .mark.on { opacity: 1; }
+  .stick .mark.up.on { border-bottom-color: var(--snake); }
+  .stick .mark.down.on { border-top-color: var(--snake); }
+  .stick .mark.left.on { border-right-color: var(--snake); }
+  .stick .mark.right.on { border-left-color: var(--snake); }
+  .knob {
+    position: absolute;
+    left: calc(50% - var(--knob) / 2);
+    top: calc(50% - var(--knob) / 2);
+    width: var(--knob);
+    height: var(--knob);
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, color-mix(in srgb, #ffffff 22%, var(--pad-key)), var(--pad-key) 62%, var(--pad-key-edge));
+    box-shadow: 0 5px 10px rgba(0, 0, 0, 0.4), inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
+    pointer-events: none;
+  }
+  /* Textura de borracha no topo da bolinha */
+  .knob::after {
+    content: "";
+    position: absolute;
+    inset: 22%;
+    border-radius: 50%;
+    background: repeating-radial-gradient(circle, color-mix(in srgb, #000000 20%, var(--pad-key)) 0 2px, transparent 2px 5px);
+    opacity: 0.6;
+  }
+  .stick.dragging .knob { transition: none; }
 
   .action { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .action button {
@@ -289,7 +294,7 @@
   }
   .action button:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, #000000 38%, var(--pad-action)); }
   .action small { color: var(--muted); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
-  @media (prefers-reduced-motion: reduce) { .dpad button, .action button { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .knob, .action button { transition: none; } }
   .keys-hint { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0 0 14px; }
 
   /* Passe o aparelho / resultado */
@@ -371,12 +376,12 @@
     </div>
 
     <div class="gamepad">
-      <div class="dpad" role="group" aria-label="Direcional">
-        <button class="up" data-dir="up" aria-label="Cima"></button>
-        <button class="left" data-dir="left" aria-label="Esquerda"></button>
-        <span class="hub"></span>
-        <button class="right" data-dir="right" aria-label="Direita"></button>
-        <button class="down" data-dir="down" aria-label="Baixo"></button>
+      <div class="stick" id="stick" tabindex="0" role="group" aria-label="Analógico: arraste pra mudar a direção">
+        <span class="mark up"></span>
+        <span class="mark down"></span>
+        <span class="mark left"></span>
+        <span class="mark right"></span>
+        <span class="knob" id="knob"></span>
       </div>
       <div class="action">
         <button id="pause" aria-label="Pausar">❚❚</button>
@@ -637,20 +642,60 @@
       else if (state === 'paused' || state === 'ready') run();
     }
   });
-  // Direcional: afunda enquanto o dedo está em cima, e acende quando usa o teclado
-  document.querySelectorAll('.dpad button').forEach(b => {
-    b.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      b.classList.add('pressed');
-      try { navigator.vibrate && navigator.vibrate(8); } catch {}
-      turn(b.dataset.dir);
-    });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => b.classList.remove('pressed')));
+  // Analógico: arraste a bolinha; a direção é o lado pra onde ela foi puxada
+  const stick = $('stick'), knob = $('knob');
+  const DEADZONE = 16; // px antes de virar
+  let dragging = null;
+
+  function knobTo(x, y) { knob.style.transform = `translate(${x}px, ${y}px)`; }
+  function markOn(d) {
+    stick.querySelectorAll('.mark').forEach(m => m.classList.toggle('on', m.classList.contains(d)));
+  }
+
+  stick.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    stick.setPointerCapture(e.pointerId);
+    stick.classList.add('dragging');
+    dragging = { id: e.pointerId, last: null };
+    moveStick(e);
   });
+  stick.addEventListener('pointermove', e => { if (dragging && e.pointerId === dragging.id) moveStick(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => stick.addEventListener(ev, releaseStick));
+
+  function moveStick(e) {
+    const r = stick.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const max = (r.width - knob.offsetWidth) / 2;
+    const dist = Math.hypot(dx, dy);
+    if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
+    knobTo(dx, dy);
+    if (dist < DEADZONE) return;
+    const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    if (d !== dragging.last) {
+      dragging.last = d;
+      try { navigator.vibrate && navigator.vibrate(8); } catch {}
+    }
+    markOn(d);
+    turn(d);
+  }
+
+  function releaseStick() {
+    if (!dragging) return;
+    dragging = null;
+    stick.classList.remove('dragging');
+    knobTo(0, 0);
+    markOn(null);
+  }
+
+  // Teclado: a bolinha dá um toque pro lado e volta
   function flash(d) {
-    const b = document.querySelector(`.dpad [data-dir="${d}"]`);
-    b.classList.add('pressed');
-    setTimeout(() => b.classList.remove('pressed'), 120);
+    if (dragging) return;
+    const off = 30, [x, y] = DIRS[d];
+    knobTo(x * off, y * off);
+    markOn(d);
+    clearTimeout(flash.t);
+    flash.t = setTimeout(() => { knobTo(0, 0); markOn(null); }, 130);
   }
 
   // Deslizar o dedo no campo
