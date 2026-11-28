@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campo Minado</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --grid: #b9b2a5;
+    --tile: #8fbf6a;
+    --open: #efe9dd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --ok: #5fd08e;
+      --bad: #ff7a70;
+      --border: #34313b;
+      --grid: #2a2830;
+      --tile: #4f7a3c;
+      --open: #38353f;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --grid: #2a2830;
+    --tile: #4f7a3c;
+    --open: #38353f;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --grid: #b9b2a5;
+    --tile: #8fbf6a;
+    --open: #efe9dd;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --grid: #2a2830;
+    --tile: #4f7a3c;
+    --open: #38353f;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 600px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .back-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+  .back-link:hover { color: var(--text); }
+  .tema-btn {
+    padding: 6px 12px; font-size: 0.85rem; font-weight: 600;
+    background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 16px; }
+  button {
+    font: inherit; font-weight: 700; border: none; border-radius: 999px; padding: 12px 22px;
+    cursor: pointer; background: var(--text); color: var(--bg);
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .seg button { border-radius: 12px; background: transparent; color: var(--text); border: 2px solid var(--border); padding: 10px; }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 14px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field input:disabled { opacity: 0.6; }
+  .field input:focus { outline: none; border-color: var(--text); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+  .score { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .score > div {
+    flex: 1; max-width: 160px; min-width: 0; background: var(--card); border: 2px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; text-align: center; transition: border-color 0.2s;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .turn1 { border-color: var(--p1); }
+  .score .turn2 { border-color: var(--p2); }
+  .c1 { color: var(--p1); } .c2 { color: var(--p2); } .cg { color: var(--gold); }
+  .status { text-align: center; font-size: 1.1rem; font-weight: 700; min-height: 1.5em; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .status.end { color: var(--gold); font-size: 1.3rem; }
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+
+  .hud { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .hud > div { flex: 1; max-width: 140px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; }
+  .hud span { display: block; font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .hud small { color: var(--muted); }
+  .who { text-align: center; font-weight: 700; margin: 0 0 6px; overflow-wrap: anywhere; }
+  .who.t1 { color: var(--p1); } .who.t2 { color: var(--p2); }
+  .field-wrap { width: 100%; overflow-x: auto; margin-bottom: 12px; }
+  .mines {
+    display: grid;
+    gap: 2px;
+    width: min(100%, var(--maxw));
+    margin: 0 auto;
+    padding: 6px;
+    background: var(--grid);
+    border-radius: 10px;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .m {
+    aspect-ratio: 1;
+    padding: 0;
+    border-radius: 4px;
+    background: var(--tile);
+    box-shadow: inset 0 -3px 0 color-mix(in srgb, #000000 18%, var(--tile));
+    color: var(--text);
+    font-size: clamp(0.65rem, 3.4vw, 1.05rem);
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    -webkit-touch-callout: none;
+  }
+  .m.open { background: var(--open); box-shadow: none; cursor: default; }
+  .m.boom { background: var(--bad); }
+  .m.wrong { background: color-mix(in srgb, var(--bad) 35%, var(--open)); }
+  .n1 { color: #2f6fdb; } .n2 { color: #2e9a5b; } .n3 { color: #d9433b; } .n4 { color: #6b3fb8; }
+  .n5 { color: #a0521d; } .n6 { color: #1a8a8a; } .n7 { color: var(--text); } .n8 { color: var(--muted); }
+  .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  #flag-mode[aria-pressed="true"] { background: var(--gold); color: #1f1d1a; }
+  .tip { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Campo minado 💣</h1>
+
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>bata seu recorde de tempo</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>cada um joga na sua vez</small></button>
+      </div>
+
+      <p class="group-label">Nível</p>
+      <div class="seg" id="level">
+        <button data-level="easy" aria-pressed="true">Fácil<small>9×9 · 10 minas</small></button>
+        <button data-level="medium" aria-pressed="false">Médio<small>12×12 · 24 minas</small></button>
+        <button data-level="hard" aria-pressed="false">Difícil<small>16×16 · 40 minas</small></button>
+      </div>
+      <div id="duo-fields" hidden>
+      <div class="field f1">
+        <label for="name1" id="label1">Jogador 1</label>
+        <input id="name1" maxlength="20" placeholder="Jogador 1" autocomplete="off">
+      </div>
+      <div class="field f2">
+        <label for="name2">Jogador 2</label>
+        <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+      </div>
+
+      </div>
+      <p class="rules" id="rules">
+        Abra as casas sem tocar nas minas. O número diz quantas minas há em volta.
+        Marque as minas com 🚩. O primeiro toque nunca é mina.
+      </p>
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-handoff">
+    <div class="panel center">
+      <div class="big">🔁</div>
+      <h2 id="handoff-title"></h2>
+      <p id="handoff-text"></p>
+      <button id="handoff-ok">Começar minha vez</button>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game">
+    <p class="who" id="who" hidden></p>
+    <div class="hud">
+      <div><span id="left">10</span><small>🚩 Minas</small></div>
+      <div><span id="time">0:00</span><small>⏱ Tempo</small></div>
+      <div><span class="cg" id="best">–</span><small id="best-label">Recorde</small></div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="tools">
+      <button id="flag-mode" class="secondary" aria-pressed="false">🚩 Modo bandeira: desligado</button>
+    </div>
+    <p class="tip">Dica: segure o dedo numa casa (ou clique com o botão direito) pra marcar 🚩.</p>
+    <div class="field-wrap"><div class="mines" id="mines"></div></div>
+    <div class="controls">
+      <button id="next" hidden>Continuar</button>
+      <button id="restart" class="secondary">Recomeçar</button>
+      <button id="to-setup" class="secondary">Trocar modo</button>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-end">
+    <div class="panel center">
+      <div class="big" id="end-icon">🏆</div>
+      <h2 id="end-title"></h2>
+      <p id="end-detail"></p>
+      <div class="controls">
+        <button id="again">Jogar de novo</button>
+        <button id="change" class="secondary">Trocar modo</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+  }
+  function setStatus(text, end = false) {
+    const s = $('status'); if (!s) return;
+    s.textContent = text; s.classList.toggle('end', end);
+  }
+  // Nomes dos dois jogadores a partir dos campos name1/name2
+  function readNames(duo, def1 = 'Você', def2 = 'Computador') {
+    let a = ($('name1') && $('name1').value.trim()) || (duo ? 'Jogador 1' : def1);
+    let b = duo ? (($('name2') && $('name2').value.trim()) || 'Jogador 2') : def2;
+    if (a === b) { a += ' (1)'; b += ' (2)'; }
+    return { 1: a, 2: b };
+  }
+  // Confirmação de "Abandonar" dentro da página (toque duas vezes)
+  function armQuit(btn, onQuit) {
+    let armed = false, t;
+    const reset = () => { armed = false; clearTimeout(t); btn.textContent = btn.dataset.label || 'Abandonar'; };
+    btn.addEventListener('click', () => {
+      if (btn.dataset.free === '1' || armed) { reset(); onQuit(); return; }
+      armed = true; btn.textContent = 'Toque de novo pra abandonar';
+      t = setTimeout(reset, 3000);
+    });
+    return reset;
+  }
+  // Recorde guardado só neste navegador
+  function readBest(key) { try { const v = localStorage.getItem(key); return v === null ? null : JSON.parse(v); } catch { return null; } }
+  function saveBest(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+
+
+  const LEVELS = {
+    easy:   { w: 9,  h: 9,  mines: 10, name: 'Fácil',   maxw: '380px' },
+    medium: { w: 12, h: 12, mines: 24, name: 'Médio',   maxw: '460px' },
+    hard:   { w: 16, h: 16, mines: 40, name: 'Difícil', maxw: '560px' },
+  };
+  let duo = false, level = 'easy', names = { 1: 'Você', 2: '' }, player = 1, results = {};
+  let L, mine, open, flag, cells, started, over, seconds, timer, flagMode = false;
+
+  segmented($('mode'), b => { duo = b.dataset.mode === 'duo'; $('duo-fields').hidden = !duo; });
+  segmented($('level'), b => { level = b.dataset.level; });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') id === 'name1' ? $('name2').focus() : $('start').click(); }));
+
+  $('start').addEventListener('click', () => {
+    L = LEVELS[level];
+    if (duo) {
+      names = readNames(true);
+      results = {};
+      handoff(1);
+    } else {
+      player = 1;
+      newGame();
+      show('screen-game');
+    }
+  });
+
+  function handoff(pn) {
+    player = pn;
+    $('handoff-title').textContent = `Vez de ${names[pn]}`;
+    $('handoff-text').textContent = pn === 1
+      ? `${names[1]} joga primeiro, depois ${names[2]}. Mesmo nível (${L.name}), minas em lugares diferentes.`
+      : `${names[1]} ${results[1].won ? `limpou o campo em ${fmt(results[1].time)}` : `explodiu depois de abrir ${results[1].opened} casas`}. Sua vez!`;
+    show('screen-handoff');
+  }
+  $('handoff-ok').addEventListener('click', () => { newGame(); show('screen-game'); });
+
+  const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const bestKey = () => `minado-best-${level}`;
+
+  function newGame() {
+    clearInterval(timer);
+    const n = L.w * L.h;
+    mine = Array(n).fill(false);
+    open = Array(n).fill(false);
+    flag = Array(n).fill(false);
+    started = false; over = false; seconds = 0;
+    setFlagMode(false);
+    const grid = $('mines');
+    grid.style.gridTemplateColumns = `repeat(${L.w}, 1fr)`;
+    grid.style.setProperty('--maxw', L.maxw);
+    grid.innerHTML = '';
+    cells = [];
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement('button');
+      b.className = 'm';
+      b.setAttribute('aria-label', 'Casa fechada');
+      attach(b, i);
+      grid.appendChild(b);
+      cells.push(b);
+    }
+    $('next').hidden = true;
+    $('restart').hidden = duo;
+    if (duo) {
+      $('who').hidden = false;
+      $('who').textContent = `Vez de ${names[player]}`;
+      $('who').className = `who t${player}`;
+      $('best-label').textContent = player === 2 ? names[1] : 'Adversário';
+      $('best').textContent = player === 2 ? (results[1].won ? fmt(results[1].time) : '💥') : '–';
+    } else {
+      $('who').hidden = true;
+      $('best-label').textContent = `Recorde (${L.name})`;
+      const b = readBest(bestKey());
+      $('best').textContent = b === null ? '–' : fmt(b);
+    }
+    setStatus('Toque numa casa pra começar.');
+    hud();
+  }
+
+  // Toque, toque longo (bandeira) e botão direito
+  function attach(b, i) {
+    let pressTimer = null, longPressed = false;
+    b.addEventListener('pointerdown', e => {
+      if (e.button === 2) return;
+      longPressed = false;
+      pressTimer = setTimeout(() => { longPressed = true; toggleFlag(i); try { navigator.vibrate && navigator.vibrate(15); } catch {} }, 420);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearTimeout(pressTimer)));
+    b.addEventListener('click', () => {
+      if (longPressed) { longPressed = false; return; }
+      if (flagMode) toggleFlag(i); else reveal(i);
+    });
+    b.addEventListener('contextmenu', e => { e.preventDefault(); toggleFlag(i); });
+  }
+
+  function around(i) {
+    const r = Math.floor(i / L.w), c = i % L.w, out = [];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const rr = r + dr, cc = c + dc;
+      if ((dr || dc) && rr >= 0 && rr < L.h && cc >= 0 && cc < L.w) out.push(rr * L.w + cc);
+    }
+    return out;
+  }
+  const count = i => around(i).filter(k => mine[k]).length;
+
+  // Minas sorteadas depois do primeiro toque, longe dele
+  function plant(first) {
+    const safe = new Set([first, ...around(first)]);
+    const spots = [];
+    for (let i = 0; i < L.w * L.h; i++) if (!safe.has(i)) spots.push(i);
+    for (let k = spots.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [spots[k], spots[j]] = [spots[j], spots[k]]; }
+    spots.slice(0, L.mines).forEach(i => mine[i] = true);
+    started = true;
+    timer = setInterval(() => { seconds++; $('time').textContent = fmt(seconds); }, 1000);
+  }
+
+  function reveal(i) {
+    if (over || flag[i]) return;
+    if (!started) plant(i);
+    if (open[i]) return chord(i);
+    if (mine[i]) return explode(i);
+    flood(i);
+    paint();
+    checkWin();
+  }
+
+  function flood(i) {
+    const stack = [i];
+    while (stack.length) {
+      const k = stack.pop();
+      if (open[k] || flag[k]) continue;
+      open[k] = true;
+      if (count(k) === 0) around(k).forEach(n => { if (!open[n] && !mine[n]) stack.push(n); });
+    }
+  }
+
+  // Número aberto com as bandeiras certas em volta: abre o resto
+  function chord(i) {
+    const n = count(i);
+    if (!n) return;
+    const ar = around(i);
+    if (ar.filter(k => flag[k]).length !== n) return;
+    for (const k of ar) {
+      if (open[k] || flag[k]) continue;
+      if (mine[k]) return explode(k);
+      flood(k);
+    }
+    paint();
+    checkWin();
+  }
+
+  function toggleFlag(i) {
+    if (over || open[i]) return;
+    flag[i] = !flag[i];
+    paint();
+  }
+
+  function setFlagMode(on) {
+    flagMode = on;
+    $('flag-mode').setAttribute('aria-pressed', String(on));
+    $('flag-mode').textContent = `🚩 Modo bandeira: ${on ? 'ligado' : 'desligado'}`;
+  }
+  $('flag-mode').addEventListener('click', () => setFlagMode(!flagMode));
+
+  function hud() {
+    $('left').textContent = L.mines - flag.filter(Boolean).length;
+    $('time').textContent = fmt(seconds);
+  }
+
+  function paint(boom = null) {
+    cells.forEach((b, i) => {
+      b.className = 'm';
+      b.textContent = '';
+      if (open[i]) {
+        b.classList.add('open');
+        const n = count(i);
+        if (n) { b.textContent = n; b.classList.add('n' + n); }
+        b.setAttribute('aria-label', n ? `${n} minas em volta` : 'Vazia');
+      } else if (over && mine[i]) {
+        b.classList.add('open');
+        if (i === boom) b.classList.add('boom');
+        b.textContent = flag[i] ? '🚩' : '💣';
+      } else if (flag[i]) {
+        b.textContent = '🚩';
+        if (over && !mine[i]) b.classList.add('wrong');
+        b.setAttribute('aria-label', 'Bandeira');
+      } else {
+        b.setAttribute('aria-label', 'Casa fechada');
+      }
+    });
+    hud();
+  }
+
+  const openedCount = () => open.filter(Boolean).length;
+
+  function explode(i) {
+    over = true;
+    clearInterval(timer);
+    paint(i);
+    setStatus(`💥 Bum! Você abriu ${openedCount()} casas.`.replace('Você', duo ? names[player] : 'Você'), true);
+    done({ won: false, time: seconds, opened: openedCount() });
+  }
+
+  function checkWin() {
+    if (openedCount() !== L.w * L.h - L.mines) return;
+    over = true;
+    clearInterval(timer);
+    mine.forEach((m, i) => { if (m) flag[i] = true; });
+    paint();
+    let msg = `Campo limpo em ${fmt(seconds)}! 🎉`;
+    if (!duo) {
+      const best = readBest(bestKey());
+      if (best === null || seconds < best) { saveBest(bestKey(), seconds); $('best').textContent = fmt(seconds); if (best !== null) msg += ' Novo recorde!'; }
+    }
+    setStatus(msg, true);
+    done({ won: true, time: seconds, opened: openedCount() });
+  }
+
+  function done(res) {
+    if (!duo) return;
+    results[player] = res;
+    $('next').textContent = player === 1 ? `Passar pra ${names[2]}` : 'Ver resultado';
+    $('next').hidden = false;
+    $('next').focus();
+  }
+
+  $('next').addEventListener('click', () => {
+    if (player === 1) return handoff(2);
+    const a = results[1], b = results[2];
+    let w = 0;
+    if (a.won && b.won) w = a.time === b.time ? 0 : (a.time < b.time ? 1 : 2);
+    else if (a.won !== b.won) w = a.won ? 1 : 2;
+    else w = a.opened === b.opened ? 0 : (a.opened > b.opened ? 1 : 2);
+    const desc = r => r.won ? `limpou em ${fmt(r.time)}` : `explodiu com ${r.opened} casas abertas`;
+    $('end-icon').textContent = w ? '🏆' : '🤝';
+    $('end-title').textContent = w ? `${names[w]} venceu!` : 'Empate!';
+    $('end-detail').textContent = `${names[1]} ${desc(a)} · ${names[2]} ${desc(b)}`;
+    show('screen-end');
+  });
+
+  $('restart').addEventListener('click', newGame);
+  $('to-setup').addEventListener('click', () => { clearInterval(timer); show('screen-setup'); });
+  $('again').addEventListener('click', () => { results = {}; handoff(1); });
+  $('change').addEventListener('click', () => show('screen-setup'));
+</script>
+<script>
+  // Botão de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.dispatchEvent(new CustomEvent('tema'));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    apply(read());
+  })();
+</script>
+</body>
+</html>
