@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adivinhe a Palavra</title>
+<script>
+  // Tema escolhido pelo jogador (vale pra todos os jogos): 'claro', 'escuro' ou automático
+  try { const t = localStorage.getItem('jogos-tema'); if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; } catch {}
+</script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --hit: #2e9a5b;
+    --near: #d1a20b;
+    --miss: #7c776e;
+    --key: #e6e0d4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a;
+      --card: #211f26;
+      --text: #f1efe9;
+      --muted: #a39f97;
+      --accent: #6b9cff;
+      --p1: #6b9cff;
+      --p2: #ff7a70;
+      --gold: #f2c94c;
+      --ok: #5fd08e;
+      --bad: #ff7a70;
+      --border: #34313b;
+      --hit: #3c9a63;
+      --near: #c09a1d;
+      --miss: #4a4752;
+      --key: #38353f;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --hit: #3c9a63;
+    --near: #c09a1d;
+    --miss: #4a4752;
+    --key: #38353f;
+    color-scheme: dark;
+  }
+  /* Escolha de tema do jogador (vem por último pra ganhar do tema do aparelho) */
+  :root[data-tema="claro"] {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #1f1d1a;
+    --muted: #6b665e;
+    --accent: #2f6fdb;
+    --p1: #2f6fdb;
+    --p2: #d9433b;
+    --gold: #c99a06;
+    --ok: #2e9a5b;
+    --bad: #d9433b;
+    --border: #e2ddd2;
+    --hit: #2e9a5b;
+    --near: #d1a20b;
+    --miss: #7c776e;
+    --key: #e6e0d4;
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
+    --bg: #16151a;
+    --card: #211f26;
+    --text: #f1efe9;
+    --muted: #a39f97;
+    --accent: #6b9cff;
+    --p1: #6b9cff;
+    --p2: #ff7a70;
+    --gold: #f2c94c;
+    --ok: #5fd08e;
+    --bad: #ff7a70;
+    --border: #34313b;
+    --hit: #3c9a63;
+    --near: #c09a1d;
+    --miss: #4a4752;
+    --key: #38353f;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .back-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+  .back-link:hover { color: var(--text); }
+  .tema-btn {
+    padding: 6px 12px; font-size: 0.85rem; font-weight: 600;
+    background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+  }
+  h1 { text-align: center; margin: 0 0 20px; font-size: 2rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px 16px; }
+  button {
+    font: inherit; font-weight: 700; border: none; border-radius: 999px; padding: 12px 22px;
+    cursor: pointer; background: var(--text); color: var(--bg);
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .group-label { font-weight: 700; margin: 0 0 8px; }
+  .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .seg button { border-radius: 12px; background: transparent; color: var(--text); border: 2px solid var(--border); padding: 10px; }
+  .seg button small { display: block; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+  .seg button[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field.f1 label { color: var(--p1); }
+  .field.f2 label { color: var(--p2); }
+  .field input {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 14px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .field input:disabled { opacity: 0.6; }
+  .field input:focus { outline: none; border-color: var(--text); }
+  .rules { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 0 0 18px; }
+  .score { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .score > div {
+    flex: 1; max-width: 160px; min-width: 0; background: var(--card); border: 2px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; text-align: center; transition: border-color 0.2s;
+  }
+  .score span { display: block; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score .turn1 { border-color: var(--p1); }
+  .score .turn2 { border-color: var(--p2); }
+  .c1 { color: var(--p1); } .c2 { color: var(--p2); } .cg { color: var(--gold); }
+  .status { text-align: center; font-size: 1.1rem; font-weight: 700; min-height: 1.5em; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .status.end { color: var(--gold); font-size: 1.3rem; }
+  .center { text-align: center; }
+  .big { font-size: 4rem; line-height: 1; margin-bottom: 10px; }
+  .center h2 { margin: 0 0 6px; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .center p { color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
+
+  .who { text-align: center; font-weight: 700; margin: 0 0 6px; overflow-wrap: anywhere; }
+  .who.t1 { color: var(--p1); } .who.t2 { color: var(--p2); }
+  .rows { display: grid; grid-template-rows: repeat(6, 1fr); gap: 6px; width: min(100%, 280px); margin: 0 auto 12px; }
+  .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .row.shake { animation: shake 0.4s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  .t {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(1.3rem, 7vw, 1.9rem);
+    font-weight: 800;
+    text-transform: uppercase;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+  }
+  .t.filled { border-color: var(--muted); }
+  .t.hit, .t.near, .t.miss { color: #ffffff; border-color: transparent; animation: flip 0.45s ease both; }
+  .t.hit { background: var(--hit); }
+  .t.near { background: var(--near); }
+  .t.miss { background: var(--miss); }
+  @keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+  @media (prefers-reduced-motion: reduce) { .t.hit, .t.near, .t.miss, .row.shake { animation: none; } }
+  .kb { display: flex; flex-direction: column; gap: 6px; width: min(100%, 500px); margin: 0 auto 14px; }
+  .kb-row { display: flex; justify-content: center; gap: 4px; }
+  .kb button {
+    flex: 1;
+    max-width: 44px;
+    padding: 14px 0;
+    border-radius: 8px;
+    background: var(--key);
+    color: var(--text);
+    font-size: 0.95rem;
+    touch-action: manipulation;
+  }
+  .kb button.wide { max-width: 70px; flex: 1.6; font-size: 0.8rem; }
+  .kb button.hit { background: var(--hit); color: #ffffff; }
+  .kb button.near { background: var(--near); color: #ffffff; }
+  .kb button.miss { background: var(--miss); color: #ffffff; opacity: 0.7; }
+  .legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 0.85rem; margin: 0 0 12px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a class="back-link" href="../index.html">← Jogos</a>
+    <button class="tema-btn" id="tema-btn" type="button">🌗 Automático</button>
+  </div>
+  <h1>Adivinhe a palavra</h1>
+
+  <section class="screen active" id="screen-setup">
+    <div class="panel">
+      <p class="group-label">Modo</p>
+      <div class="seg" id="mode">
+        <button data-mode="solo" aria-pressed="true">👤 Sozinho<small>palavras sorteadas</small></button>
+        <button data-mode="duo" aria-pressed="false">👥 Em dupla<small>um escolhe, o outro adivinha</small></button>
+      </div>
+
+      <div id="duo-fields" hidden>
+      <div class="field f1">
+        <label for="name1" id="label1">Jogador 1</label>
+        <input id="name1" maxlength="20" placeholder="Jogador 1" autocomplete="off">
+      </div>
+      <div class="field f2">
+        <label for="name2">Jogador 2</label>
+        <input id="name2" maxlength="20" placeholder="Jogador 2" autocomplete="off">
+      </div>
+
+      </div>
+      <p class="rules">
+        Descubra a palavra de 5 letras em até 6 tentativas. Depois de cada tentativa as letras mudam de cor:
+        🟩 letra certa no lugar certo, 🟨 a letra existe mas em outro lugar, ⬛ a letra não está na palavra.
+        Acentos não contam: digite sem acento.
+      </p>
+      <div class="controls"><button id="start">Começar</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-handoff">
+    <div class="panel center">
+      <div class="big">🔁</div>
+      <h2 id="handoff-title"></h2>
+      <p id="handoff-text"></p>
+      <button id="handoff-ok">Começar minha vez</button>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-secret">
+    <div class="panel">
+      <h2 class="center" id="secret-title" style="margin:0 0 6px"></h2>
+      <p class="rules center" id="secret-sub"></p>
+      <div class="field">
+        <label for="secret">Palavra secreta (5 letras)</label>
+        <input id="secret" type="password" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <p class="status" id="secret-error" style="color:var(--bad);font-size:0.95rem"></p>
+      <div class="controls">
+        <button id="show-secret" class="secondary">👁 Mostrar</button>
+        <button id="secret-ok">OK</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game">
+    <div class="score" id="score-solo">
+      <div><span id="wins">0</span><small>Vitórias</small></div>
+      <div><span class="cg" id="streak">0</span><small>Sequência</small></div>
+      <div><span id="played">0</span><small>Jogos</small></div>
+    </div>
+    <div class="score" id="score-duo" hidden>
+      <div><span class="c1" id="s1">0</span><small id="n1"></small></div>
+      <div><span class="c2" id="s2">0</span><small id="n2"></small></div>
+    </div>
+    <p class="who" id="who" hidden></p>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="rows" id="rows"></div>
+    <div class="legend"><span><i style="background:var(--hit)"></i>lugar certo</span><span><i style="background:var(--near)"></i>outro lugar</span><span><i style="background:var(--miss)"></i>não tem</span></div>
+    <div class="kb" id="kb"></div>
+    <div class="controls">
+      <button id="next" hidden>Próxima palavra</button>
+      <button id="to-setup" class="secondary">Trocar modo</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function segmented(el, onPick) {
+    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      onPick(btn);
+    }));
+  }
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+  }
+  function setStatus(text, end = false) {
+    const s = $('status'); if (!s) return;
+    s.textContent = text; s.classList.toggle('end', end);
+  }
+  // Nomes dos dois jogadores a partir dos campos name1/name2
+  function readNames(duo, def1 = 'Você', def2 = 'Computador') {
+    let a = ($('name1') && $('name1').value.trim()) || (duo ? 'Jogador 1' : def1);
+    let b = duo ? (($('name2') && $('name2').value.trim()) || 'Jogador 2') : def2;
+    if (a === b) { a += ' (1)'; b += ' (2)'; }
+    return { 1: a, 2: b };
+  }
+  // Confirmação de "Abandonar" dentro da página (toque duas vezes)
+  function armQuit(btn, onQuit) {
+    let armed = false, t;
+    const reset = () => { armed = false; clearTimeout(t); btn.textContent = btn.dataset.label || 'Abandonar'; };
+    btn.addEventListener('click', () => {
+      if (btn.dataset.free === '1' || armed) { reset(); onQuit(); return; }
+      armed = true; btn.textContent = 'Toque de novo pra abandonar';
+      t = setTimeout(reset, 3000);
+    });
+    return reset;
+  }
+  // Recorde guardado só neste navegador
+  function readBest(key) { try { const v = localStorage.getItem(key); return v === null ? null : JSON.parse(v); } catch { return null; } }
+  function saveBest(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+
+
+  const WORDS = ['AMIGO','BARCO','CAMPO','LIVRO','FESTA','PRAIA','NUVEM','VERDE','CHUVA','PORTA','MUNDO','TEMPO','CARRO','BANCO','PAPEL','PONTE','RISCO','SORTE','TERRA','VENTO','GENTE','TARDE','NOITE','FRUTA','MANGA','LIMÃO','MELÃO','PIZZA','SALSA','TIGRE','ZEBRA','COBRA','COALA','PANDA','POMBA','CORVO','GANSO','PEIXE','POLVO','BURRO','CABRA','TOURO','HIENA','LHAMA','PRATO','GARFO','FOGÃO','FORNO','PENTE','SABÃO','CHAVE','BOLSA','LÁPIS','FOLHA','RÉGUA','TINTA','GLOBO','RÁDIO','PIANO','HARPA','VIDRO','METAL','FERRO','PRATA','COBRE','AREIA','PEDRA','ROCHA','MORRO','SERRA','LAGOA','COSTA','NÉVOA','CALOR','CLIMA','BRISA','ASTRO','BRAÇO','PERNA','DENTE','LÁBIO','NARIZ','OMBRO','PULSO','CORPO','ARROZ','CARNE','LEITE','TORTA','PUDIM','CALDO','MOLHO','MASSA','SUSHI','COUVE','MILHO','TRIGO','AVEIA','CANJA','ANDAR','PULAR','NADAR','FALAR','OLHAR','OUVIR','VIVER','COMER','BEBER','JOGAR','SUBIR','ABRIR','LAVAR','SECAR','TOCAR','CRIAR','MUDAR','REMAR','SOMAR','MEDIR','PESAR','PUXAR','PARAR','GIRAR','VIRAR','TIRAR','LEVAR','ACHAR','FICAR','FELIZ','CALMO','BRAVO','FORTE','FRACO','LENTO','MACIO','CLARO','LIMPO','VELHO','JOVEM','CURTO','LONGO','LARGO','GORDO','MAGRO','AZEDO','PRETO','CINZA','SÉRIO','LOUCO','JUSTO','LIVRE','ÚNICO','SÁBIO','NOBRE','POBRE','PRAÇA','MUSEU','HOTEL','FEIRA','SÍTIO','HORTA','PÁTIO','BANHO','TELHA','NAVIO','AVIÃO','METRÔ','SONHO','IDEIA','VALOR','HONRA','FORÇA','PODER','SABER','MENTE','GRAÇA','FILHO','FILHA','IRMÃO','PRIMO','PRIMA','RAPAZ','CHEFE','PADRE','POETA','ATRIZ','LETRA','FRASE','TEXTO','CONTO','POEMA','VERSO','RITMO','SAMBA','FORRÓ','TANGO','VALSA','CIRCO','PALCO','FILME','CAIXA','DISCO','JARRA','CESTO','BALDE','SINAL','CERCA','GRAMA','GALHO','LENHA','BRASA','FOGOS','QUEDA','SALTO','CORDA','BOLHA','DANÇA','JEITO','NORTE','LESTE','OESTE','PONTO','LINHA','TRAÇO','PLANO','VIOLA'];
+  const base = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  let duo = false, names, chooser = 1, duoScore = { 1: 0, 2: 0 };
+  let answer, answerShown, row, guess, over, tiles, keyEls = {};
+
+  segmented($('mode'), b => { duo = b.dataset.mode === 'duo'; $('duo-fields').hidden = !duo; });
+  ['name1', 'name2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') id === 'name1' ? $('name2').focus() : $('start').click(); }));
+
+  // Grade 6×5
+  const rowsEl = $('rows');
+  for (let r = 0; r < 6; r++) {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'row';
+    for (let c = 0; c < 5; c++) rowEl.appendChild(Object.assign(document.createElement('div'), { className: 't' }));
+    rowsEl.appendChild(rowEl);
+  }
+  tiles = [...rowsEl.children].map(r => [...r.children]);
+
+  // Teclado
+  ['QWERTYUIOP', 'ASDFGHJKL', '⏎ZXCVBNM⌫'].forEach(line => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'kb-row';
+    [...line].forEach(k => {
+      const b = document.createElement('button');
+      if (k === '⏎') { b.textContent = 'ENTER'; b.className = 'wide'; b.addEventListener('click', submit); }
+      else if (k === '⌫') { b.textContent = '⌫'; b.className = 'wide'; b.setAttribute('aria-label', 'Apagar'); b.addEventListener('click', back); }
+      else { b.textContent = k; b.addEventListener('click', () => type(k)); keyEls[k] = b; }
+      rowEl.appendChild(b);
+    });
+    $('kb').appendChild(rowEl);
+  });
+
+  /* ---------- Estatística do modo sozinho (neste navegador) ---------- */
+  function stats() { return readBest('palavra-stats') || { wins: 0, streak: 0, played: 0 }; }
+  function showStats() { const s = stats(); $('wins').textContent = s.wins; $('streak').textContent = s.streak; $('played').textContent = s.played; }
+
+  $('start').addEventListener('click', () => {
+    $('score-solo').hidden = duo;
+    $('score-duo').hidden = !duo;
+    if (duo) {
+      names = readNames(true);
+      $('n1').textContent = names[1];
+      $('n2').textContent = names[2];
+      duoScore = { 1: 0, 2: 0 };
+      chooser = 1;
+      updateDuo();
+      askSecret();
+    } else {
+      showStats();
+      newRound(WORDS[Math.floor(Math.random() * WORDS.length)]);
+      show('screen-game');
+    }
+  });
+
+  const guesser = () => 3 - chooser;
+  function updateDuo() { $('s1').textContent = duoScore[1]; $('s2').textContent = duoScore[2]; }
+
+  /* ---------- Em dupla: escolher a palavra ---------- */
+  let afterHandoff = null;
+  function handoff(pn, text, fn) {
+    $('handoff-title').textContent = `Passe pra ${names[pn]}`;
+    $('handoff-text').textContent = `${text} Não vale espiar 👀`;
+    $('handoff-ok').textContent = 'Estou pronto';
+    afterHandoff = fn;
+    show('screen-handoff');
+  }
+  $('handoff-ok').addEventListener('click', () => afterHandoff && afterHandoff());
+
+  function askSecret() {
+    handoff(chooser, 'Você vai escolher a palavra secreta.', () => {
+      $('secret').value = '';
+      $('secret').type = 'password';
+      $('show-secret').textContent = '👁 Mostrar';
+      $('secret-error').textContent = '';
+      $('secret-title').textContent = `${names[chooser]}, escolha a palavra`;
+      $('secret-sub').textContent = `${names[guesser()]} vai tentar adivinhar em 6 tentativas.`;
+      show('screen-secret');
+      $('secret').focus();
+    });
+  }
+  $('show-secret').addEventListener('click', () => {
+    const hidden = $('secret').type === 'password';
+    $('secret').type = hidden ? 'text' : 'password';
+    $('show-secret').textContent = hidden ? '🙈 Esconder' : '👁 Mostrar';
+  });
+  $('secret-ok').addEventListener('click', () => {
+    const w = $('secret').value.trim().toUpperCase();
+    if (!/^[A-Z]{5}$/.test(base(w))) { $('secret-error').textContent = 'Use exatamente 5 letras (acentos podem).'; return; }
+    handoff(guesser(), 'É a sua vez de adivinhar a palavra.', () => { newRound(w); show('screen-game'); });
+  });
+  $('secret').addEventListener('keydown', e => { if (e.key === 'Enter') $('secret-ok').click(); });
+
+  /* ---------- Rodada ---------- */
+  function newRound(word) {
+    answerShown = word;
+    answer = base(word);
+    row = 0; guess = ''; over = false;
+    tiles.flat().forEach(t => { t.className = 't'; t.textContent = ''; });
+    Object.values(keyEls).forEach(k => k.className = '');
+    $('next').hidden = true;
+    if (duo) {
+      $('who').hidden = false;
+      $('who').textContent = `${names[guesser()]} está adivinhando`;
+      $('who').className = `who t${guesser()}`;
+    } else $('who').hidden = true;
+    setStatus('Digite uma palavra de 5 letras.');
+  }
+
+  function type(k) {
+    if (over || guess.length >= 5) return;
+    guess += k;
+    paintRow();
+  }
+  function back() {
+    if (over || !guess) return;
+    guess = guess.slice(0, -1);
+    paintRow();
+  }
+  function paintRow() {
+    tiles[row].forEach((t, i) => { t.textContent = guess[i] || ''; t.className = 't' + (guess[i] ? ' filled' : ''); });
+  }
+
+  // Cores: primeiro os acertos exatos, depois as letras que existem em outro lugar (respeitando repetições)
+  function score(g, a) {
+    const res = Array(5).fill('miss');
+    const left = {};
+    for (let i = 0; i < 5; i++) {
+      if (g[i] === a[i]) res[i] = 'hit';
+      else left[a[i]] = (left[a[i]] || 0) + 1;
+    }
+    for (let i = 0; i < 5; i++) {
+      if (res[i] !== 'hit' && left[g[i]]) { res[i] = 'near'; left[g[i]]--; }
+    }
+    return res;
+  }
+
+  function submit() {
+    if (over) return;
+    if (guess.length < 5) {
+      setStatus('Faltam letras: a palavra tem 5.');
+      tiles[row][0].parentElement.classList.remove('shake');
+      void tiles[row][0].parentElement.offsetWidth;
+      tiles[row][0].parentElement.classList.add('shake');
+      return;
+    }
+    const res = score(guess, answer);
+    tiles[row].forEach((t, i) => { t.style.animationDelay = `${i * 0.12}s`; t.className = `t ${res[i]}`; });
+    const rank = { miss: 0, near: 1, hit: 2 };
+    [...guess].forEach((k, i) => {
+      const cur = keyEls[k].className;
+      if (!cur || rank[res[i]] > rank[cur]) keyEls[k].className = res[i];
+    });
+    const won = guess === answer;
+    row++;
+    guess = '';
+    if (won || row === 6) return setTimeout(() => finish(won), 700);
+    setStatus(`Tentativa ${row + 1} de 6.`);
+  }
+
+  function finish(won) {
+    over = true;
+    if (duo) {
+      const pts = won ? 7 - row : 0; // acertar na 1ª vale 6, na 6ª vale 1
+      if (won) duoScore[guesser()] += pts; else duoScore[chooser] += 2;
+      updateDuo();
+      setStatus(won
+        ? `${names[guesser()]} acertou ${answerShown} em ${row} ${row === 1 ? 'tentativa' : 'tentativas'}: +${pts} pontos!`
+        : `Não foi dessa vez! A palavra era ${answerShown}. +2 pra ${names[chooser]}.`, true);
+      $('next').textContent = 'Próxima rodada';
+    } else {
+      const s = stats();
+      s.played++;
+      if (won) { s.wins++; s.streak++; } else s.streak = 0;
+      saveBest('palavra-stats', s);
+      showStats();
+      const praise = ['Gênio! 🤯', 'Incrível! 🤩', 'Muito bem! 🎉', 'Boa! 👏', 'Ufa! 😅', 'Na última! 😮‍💨'];
+      setStatus(won ? `${praise[row - 1]} Era ${answerShown}.` : `Que pena! A palavra era ${answerShown}.`, true);
+      $('next').textContent = 'Próxima palavra';
+    }
+    $('next').hidden = false;
+    $('next').focus();
+  }
+
+  $('next').addEventListener('click', () => {
+    if (!duo) return newRound(WORDS[Math.floor(Math.random() * WORDS.length)]);
+    chooser = guesser();
+    askSecret();
+  });
+  $('to-setup').addEventListener('click', () => show('screen-setup'));
+
+  document.addEventListener('keydown', e => {
+    if (!$('screen-game').classList.contains('active') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter') { if (over) { if (e.target.tagName !== 'BUTTON') $('next').click(); } else { e.preventDefault(); submit(); } return; }
+    if (e.key === 'Backspace') return back();
+    const k = base(e.key);
+    if (/^[A-Z]$/.test(k)) type(k);
+  });
+</script>
+<script>
+  // Botão de tema: Automático (segue o aparelho), Claro ou Escuro
+  (function () {
+    const KEY = 'jogos-tema';
+    const ORDER = ['auto', 'claro', 'escuro'];
+    const LABEL = { auto: '🌗 Automático', claro: '☀️ Claro', escuro: '🌙 Escuro' };
+    const read = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+    function apply(t) {
+      if (t === 'auto') delete document.documentElement.dataset.tema;
+      else document.documentElement.dataset.tema = t;
+      try { localStorage.setItem(KEY, t); } catch {}
+      const btn = document.getElementById('tema-btn');
+      if (btn) { btn.textContent = LABEL[t]; btn.setAttribute('aria-label', `Tema: ${LABEL[t].slice(3)}. Toque pra trocar`); }
+      document.dispatchEvent(new CustomEvent('tema'));
+    }
+    const btn = document.getElementById('tema-btn');
+    if (btn) btn.addEventListener('click', () => apply(ORDER[(ORDER.indexOf(read()) + 1) % ORDER.length]));
+    apply(read());
+  })();
+</script>
+</body>
+</html>
