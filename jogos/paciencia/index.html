@@ -232,6 +232,8 @@
   @keyframes nope { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card.nope { animation: none; } }
   .stock-count { position: absolute; bottom: -2px; right: 2px; font-size: 0.7rem; font-weight: 700; color: rgba(255, 255, 255, 0.85); }
+  .armed { background: var(--bad) !important; color: #ffffff !important; border-color: transparent !important; }
+  .back-link.armed { padding: 4px 10px; border-radius: 999px; }
   .tip { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0 0 10px; }
 </style>
 </head>
@@ -716,9 +718,26 @@
     checkWin();
   });
   $('auto').addEventListener('click', autoFinish);
-  $('giveup').addEventListener('click', () => { if (!over) finish(false); });
-  $('new').addEventListener('click', () => { seed = Math.floor(Math.random() * 2 ** 31); newGame(); });
-  $('to-setup').addEventListener('click', () => { clearInterval(timer); over = true; show('screen-setup'); });
+  /* ---------- Confirmação antes de perder a partida ---------- */
+  // Com a partida em andamento, o primeiro toque só pede confirmação; o segundo (em até 3 s) faz a ação
+  const playing = () => !over && moves > 0 && $('screen-game').classList.contains('active');
+  function guard(el, ask, run) {
+    let armed = false, t = null;
+    const label = el.textContent;
+    const reset = () => { armed = false; clearTimeout(t); el.textContent = label; el.classList.remove('armed'); };
+    el.addEventListener('click', e => {
+      if (!playing() || armed) { reset(); return run(e); }
+      e.preventDefault();
+      armed = true;
+      el.textContent = ask;
+      el.classList.add('armed');
+      t = setTimeout(reset, 3000);
+    });
+  }
+  guard($('new'), 'Perder esta partida? Toque de novo', () => { seed = Math.floor(Math.random() * 2 ** 31); newGame(); });
+  guard($('to-setup'), 'Sair da partida? Toque de novo', () => { clearInterval(timer); over = true; show('screen-setup'); });
+  guard($('giveup'), 'Encerrar sua vez? Toque de novo', () => { if (!over) finish(false); });
+  guard(document.querySelector('.back-link'), '← Sair da partida? Toque de novo', () => {}); // no 2º toque o link segue normalmente
   $('again').addEventListener('click', () => { seed = Math.floor(Math.random() * 2 ** 31); results = {}; handoff(1); });
   $('change').addEventListener('click', () => show('screen-setup'));
 </script>
