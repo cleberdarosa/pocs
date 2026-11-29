@@ -837,5 +837,41 @@
     apply(read());
   })();
 </script>
+<!-- confirmar-saida -->
+<style>
+  .armed { background: var(--bad, #d9433b) !important; color: #ffffff !important; border-color: transparent !important; }
+  a.armed { padding: 4px 10px; border-radius: 999px; text-decoration: none; }
+</style>
+<script>
+  // Confirmação antes de sair de uma partida em andamento: o primeiro toque só pede confirmação,
+  // o segundo (em até 3 s) faz a ação de verdade. Fora de partida, os botões funcionam direto.
+  (function () {
+    const naTela = (...ids) => ids.some(id => { const el = document.getElementById(id); return el && el.classList.contains('active'); });
+    const emAndamento = () => { try { return !!(naTela('screen-game') && !over && players.some(p => p.pieces.some(x => x !== -1))); } catch { return false; } };
+    const ALVOS = [
+      ['.back-link', '← Sair da partida? Toque de novo']
+    ];
+    const armados = new Map();
+    document.addEventListener('click', e => {
+      const alvo = ALVOS.find(([sel]) => e.target.closest(sel));
+      if (!alvo) return;
+      const el = e.target.closest(alvo[0]);
+      if (armados.has(el)) { // segundo toque: deixa a ação acontecer
+        const a = armados.get(el);
+        clearTimeout(a.t); el.textContent = a.texto; el.classList.remove('armed'); armados.delete(el);
+        return;
+      }
+      if (!emAndamento()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const texto = el.textContent;
+      el.textContent = alvo[1];
+      el.classList.add('armed');
+      const t = setTimeout(() => { el.textContent = texto; el.classList.remove('armed'); armados.delete(el); }, 3000);
+      armados.set(el, { t, texto });
+    }, true);
+  })();
+</script>
+<!-- /confirmar-saida -->
 </body>
 </html>
