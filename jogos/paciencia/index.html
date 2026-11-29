@@ -198,7 +198,7 @@
   .row.top { margin-bottom: 10px; }
   .pile { position: relative; width: var(--cw); height: var(--ch); border-radius: 7px; }
   .pile.slot { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28); }
-  .pile.slot::after { content: attr(data-mark); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, 0.35); font-size: calc(var(--cw) * 0.45); }
+  .pile.slot::after { content: attr(data-mark); position: absolute; inset: 0; z-index: 0; pointer-events: none; display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, 0.35); font-size: calc(var(--cw) * 0.45); }
   .tab { min-height: calc(var(--ch) * 3.2); }
   .card {
     position: absolute;
@@ -212,7 +212,12 @@
     color: var(--blackcard);
     cursor: pointer;
     transition: top 0.12s;
+    z-index: 1;
+    touch-action: none;
   }
+  .card.lifting { opacity: 0.3; }
+  .ghost { position: fixed; z-index: 50; pointer-events: none; width: var(--cw); height: var(--ch); }
+  .ghost .card { box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45); }
   .card.red { color: var(--redcard); }
   .card .corner { position: absolute; top: 2px; left: 4px; font-weight: 800; font-size: calc(var(--cw) * 0.3); line-height: 1; text-align: center; }
   .card .corner i { display: block; font-style: normal; font-size: calc(var(--cw) * 0.26); }
@@ -302,7 +307,7 @@
       </div>
       <div class="row" id="tabs"></div>
     </div>
-    <p class="tip">Toque numa carta pra mover. Toque no monte pra virar. Se quiser escolher o destino: toque na carta e depois na coluna.</p>
+    <p class="tip">Toque numa carta pra ela ir sozinha, ou arraste até a coluna que você quiser. Toque no monte pra virar.</p>
     <div class="controls">
       <button id="undo" class="secondary">↩ Desfazer</button>
       <button id="auto" hidden>⚡ Terminar sozinho</button>
@@ -578,7 +583,12 @@
     d.innerHTML = `<span class="corner">${RANKS[card.r]}<i>${SUITS[card.s]}</i></span><span class="mid">${SUITS[card.s]}</span>`;
     d.setAttribute('aria-label', `${RANKS[card.r]} de ${['espadas', 'copas', 'ouros', 'paus'][card.s]}`);
     if (src) {
-      d.addEventListener('click', e => { e.stopPropagation(); tapCard(src, d); });
+      d.addEventListener('click', e => {
+        e.stopPropagation();
+        if (performance.now() - droppedAt < 400) return; // acabou de soltar um arrasto
+        tapCard(src, d);
+      });
+      d.addEventListener('pointerdown', e => startDrag(e, src, d));
       if (selected && JSON.stringify(selected) === JSON.stringify(src)) d.classList.add('sel');
     }
     return d;
@@ -628,6 +638,7 @@
     const sameColumn = selected && selected.from === 'tab' && src.from === 'tab' && selected.c === src.c;
     if (selected && src.from === 'tab' && !sameColumn) {
       if (tryMove(selected, { to: 'tab', c: src.c })) return;
+      return nope();
     }
     if (selected && JSON.stringify(selected) === JSON.stringify(src)) { selected = null; return render(); }
     if (smartMove(src)) return;
@@ -636,6 +647,55 @@
     render();
     setStatus('Essa carta não tem jogada automática agora.');
   }
+
+  /* ---------- Arrastar cartas ---------- */
+  let drag = null, droppedAt = -Infinity;
+  function startDrag(e, src, el) {
+    if (over || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    drag = { src, el, id: e.pointerId, x0: e.clientX, y0: e.clientY, ghost: null };
+  }
+  function sourceEls(src) {
+    if (src.from !== 'tab') return [drag.el];
+    return [...document.querySelectorAll(`.tab[data-t="${src.c}"] .card`)].slice(src.i);
+  }
+  document.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.ghost) {
+      if (Math.hypot(dx, dy) < 8) return; // ainda é um toque
+      const r = drag.el.getBoundingClientRect();
+      const g = document.createElement('div');
+      g.className = 'ghost';
+      g.style.left = r.left + 'px';
+      g.style.top = r.top + 'px';
+      cardsOf(drag.src).forEach((c, k) => g.appendChild(cardEl(c, `calc(var(--ch) * ${k * 0.27})`)));
+      $('table').appendChild(g); // dentro da mesa pra herdar o tamanho das cartas
+      drag.ghost = g;
+      drag.lifted = sourceEls(drag.src);
+      drag.lifted.forEach(x => x.classList.add('lifting'));
+    }
+    e.preventDefault();
+    drag.ghost.style.transform = `translate(${dx}px, ${dy}px)`;
+  });
+  function endDrag(e, cancel) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.ghost) return; // foi um toque: o clique cuida disso
+    droppedAt = performance.now();
+    d.ghost.remove();
+    d.lifted.forEach(x => x.classList.remove('lifting'));
+    if (cancel) return render();
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const pile = under && under.closest('.tab, .found');
+    selected = null;
+    const ok = pile && (pile.classList.contains('found')
+      ? tryMove(d.src, { to: 'found', f: Number(pile.dataset.f) })
+      : tryMove(d.src, { to: 'tab', c: Number(pile.dataset.t) }));
+    if (!ok) { render(); if (pile) setStatus('Não pode ir aí.'); }
+  }
+  document.addEventListener('pointerup', e => endDrag(e, false));
+  document.addEventListener('pointercancel', e => endDrag(e, true));
 
   $('stock').addEventListener('click', drawStock);
   document.querySelectorAll('.found').forEach(fp => fp.addEventListener('click', () => {
